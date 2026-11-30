@@ -48,6 +48,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.UUID
@@ -71,6 +74,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var workspaceStrip: LinearLayout
     private lateinit var tabStrip: LinearLayout
     private lateinit var navBar: LinearLayout
+    private lateinit var bottomBar: LinearLayout
     private lateinit var addressInput: EditText
     private lateinit var securityBadge: TextView
     private lateinit var shieldPill: TextView
@@ -180,20 +184,13 @@ class MainActivity : AppCompatActivity() {
         topScroll.addView(topRow)
         topHeader.addView(topScroll)
 
-        // Row 2: Navigation + Omnibox + Action Buttons
+        // Row 2: Wide Omnibox + Reload + Menu (thumb actions sit cleanly in bottomBar)
         navBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#1a1e29"))
-            setPadding(d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 6))
+            setPadding(d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 6))
         }
-
-        btnBack = navIcon("←") { activeTab()?.let { if (it.webView?.canGoBack() == true) it.webView?.goBack() } }
-        btnForward = navIcon("→") { activeTab()?.let { if (it.webView?.canGoForward() == true) it.webView?.goForward() } }
-        btnReload = navIcon("↻") { reloadOrStopActive() }
-        navBar.addView(btnBack)
-        navBar.addView(btnForward)
-        navBar.addView(btnReload)
 
         val omnibox = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -201,8 +198,7 @@ class MainActivity : AppCompatActivity() {
             background = d.roundedBg("#0f1117", 20f, this@MainActivity, "#334155")
             setPadding(d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
             layoutParams = LinearLayout.LayoutParams(0, d.dp(this@MainActivity, 38), 1f).apply {
-                marginStart = d.dp(this@MainActivity, 4)
-                marginEnd = d.dp(this@MainActivity, 4)
+                marginEnd = d.dp(this@MainActivity, 6)
             }
         }
 
@@ -261,15 +257,9 @@ class MainActivity : AppCompatActivity() {
         omnibox.addView(bookmarkStar)
         navBar.addView(omnibox)
 
-        val btnReader = navIcon("📖") { openReaderMode() }
-        btnSplit = navIcon("▥") { toggleSplitView() }
-        val btnCmd = navIcon("⌘") { openCommandPalette() }
-        btnPrivate = navIcon("🕶") { togglePrivateNewTab() }
+        btnReload = navIcon("↻") { reloadOrStopActive() }
         val btnMenu = navIcon("☰") { openSidePanel("privacy") }
-        navBar.addView(btnReader)
-        navBar.addView(btnSplit)
-        navBar.addView(btnCmd)
-        navBar.addView(btnPrivate)
+        navBar.addView(btnReload)
         navBar.addView(btnMenu)
         topHeader.addView(navBar)
 
@@ -411,7 +401,56 @@ class MainActivity : AppCompatActivity() {
         contentContainer.addView(fullscreenContainer)
 
         rootLayout.addView(contentContainer)
+
+        // Sleek bottom thumb navigation & tools bar
+        bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#0f1117"))
+            setPadding(d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 4))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, d.dp(this@MainActivity, 44))
+        }
+        btnBack = bottomNavIcon("←") { activeTab()?.let { if (it.webView?.canGoBack() == true) it.webView?.goBack() } }
+        btnForward = bottomNavIcon("→") { activeTab()?.let { if (it.webView?.canGoForward() == true) it.webView?.goForward() } }
+        val btnReader = bottomNavIcon("📖") { openReaderMode() }
+        btnSplit = bottomNavIcon("▥") { toggleSplitView() }
+        val btnCmd = bottomNavIcon("⌘") { openCommandPalette() }
+        btnPrivate = bottomNavIcon("🕶") { togglePrivateNewTab() }
+        listOf(btnBack, btnForward, btnReader, btnSplit, btnCmd, btnPrivate).forEach {
+            bottomBar.addView(it)
+        }
+        rootLayout.addView(bottomBar)
+
         setContentView(rootLayout)
+
+        val insetsCtrl = WindowInsetsControllerCompat(window, rootLayout)
+        insetsCtrl.isAppearanceLightStatusBars = false
+        insetsCtrl.isAppearanceLightNavigationBars = false
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
+            if (customFullscreenView != null) {
+                v.setPadding(0, 0, 0, 0)
+            } else {
+                val bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or
+                        WindowInsetsCompat.Type.displayCutout() or
+                        WindowInsetsCompat.Type.ime()
+                )
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            }
+            insets
+        }
+    }
+
+    private fun bottomNavIcon(label: String, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 16f
+            setTextColor(Color.parseColor("#e2e8f0"))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            setOnClickListener { onClick() }
+        }
     }
 
     private fun updateSplitOrientation() {
@@ -857,6 +896,8 @@ class MainActivity : AppCompatActivity() {
                 customFullscreenView = view
                 customViewCallback = callback
                 topHeader.visibility = View.GONE
+                bottomBar.visibility = View.GONE
+                rootLayout.setPadding(0, 0, 0, 0)
                 fullscreenContainer.removeAllViews()
                 fullscreenContainer.addView(view)
                 fullscreenContainer.visibility = View.VISIBLE
@@ -877,6 +918,8 @@ class MainActivity : AppCompatActivity() {
         customViewCallback?.onCustomViewHidden()
         customViewCallback = null
         topHeader.visibility = View.VISIBLE
+        bottomBar.visibility = View.VISIBLE
+        ViewCompat.requestApplyInsets(rootLayout)
     }
 
     private fun switchTab(tabId: String) {
@@ -1016,7 +1059,9 @@ class MainActivity : AppCompatActivity() {
         rootLayout.setBackgroundColor(Color.parseColor(bgBase))
         topHeader.setBackgroundColor(Color.parseColor(bgBase))
         navBar.setBackgroundColor(Color.parseColor(bgBar))
+        bottomBar.setBackgroundColor(Color.parseColor(bgBase))
         window.statusBarColor = Color.parseColor(bgBase)
+        window.navigationBarColor = Color.parseColor(bgBase)
 
         workspaceStrip.removeAllViews()
         if (privateMode) {
