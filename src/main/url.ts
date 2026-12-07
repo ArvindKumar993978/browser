@@ -1,3 +1,10 @@
+export const ORBIT_HOME_URL = 'orbit://home/'
+
+export function isOrbitHomeUrl(rawUrl: string): boolean {
+  const normalized = rawUrl.trim().toLowerCase()
+  return normalized === 'orbit://home' || normalized === 'orbit://home/'
+}
+
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:'])
 
 /**
@@ -12,7 +19,15 @@ export function isAllowedWebUrl(rawUrl: string): boolean {
   }
 }
 
+/**
+ * Checks whether a URL may load inside a tab (external http/https or built-in Orbit home).
+ */
+export function isAllowedNavigationUrl(rawUrl: string): boolean {
+  return isAllowedWebUrl(rawUrl) || isOrbitHomeUrl(rawUrl)
+}
+
 export function extractHostname(rawUrl: string): string {
+  if (isOrbitHomeUrl(rawUrl)) return ''
   try {
     return new URL(rawUrl).hostname.toLowerCase()
   } catch {
@@ -67,7 +82,11 @@ function isExplicitScheme(input: string): boolean {
 export function normalizeAddressInput(rawInput: string, httpsFirst = true): string {
   const trimmed = rawInput.trim()
   if (!trimmed) {
-    return 'https://duckduckgo.com'
+    return ORBIT_HOME_URL
+  }
+
+  if (isOrbitHomeUrl(trimmed)) {
+    return ORBIT_HOME_URL
   }
 
   if (isExplicitScheme(trimmed)) {

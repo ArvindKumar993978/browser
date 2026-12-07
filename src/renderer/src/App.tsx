@@ -35,6 +35,7 @@ import { VerticalSidebar } from './components/VerticalSidebar'
 import { useBrowserStore } from './store/browserStore'
 
 function extractHost(url: string): string {
+  if (url.startsWith('orbit://home')) return ''
   try {
     return new URL(url).hostname
   } catch {
@@ -90,7 +91,7 @@ function BrowserShell(): React.JSX.Element {
 
   useEffect(() => {
     if (!isEditingAddress && activeTab) {
-      setAddressValue(activeTab.url)
+      setAddressValue(activeTab.url.startsWith('orbit://home') ? '' : activeTab.url)
     }
   }, [activeTab?.id, activeTab?.url, isEditingAddress, activeTab])
 
@@ -134,7 +135,9 @@ function BrowserShell(): React.JSX.Element {
       setIsEditingAddress(false)
       setSuggestions([])
       void window.orbitAPI.setOverlayHeight(0)
-      if (activeTab) setAddressValue(activeTab.url)
+      if (activeTab) {
+        setAddressValue(activeTab.url.startsWith('orbit://home') ? '' : activeTab.url)
+      }
       addressInputRef.current?.blur()
       return
     }
@@ -345,7 +348,7 @@ function BrowserShell(): React.JSX.Element {
                 type="text"
                 value={addressValue}
                 spellCheck={false}
-                placeholder="Search with DuckDuckGo or enter URL..."
+                placeholder="Search Orbit or enter URL..."
                 onFocus={(e) => {
                   setIsEditingAddress(true)
                   e.currentTarget.select()

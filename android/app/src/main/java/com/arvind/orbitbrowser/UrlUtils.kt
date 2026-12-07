@@ -19,7 +19,7 @@ object UrlUtils {
     }
 
     fun extractHostname(rawUrl: String?): String {
-        if (rawUrl.isNullOrBlank()) return ""
+        if (rawUrl.isNullOrBlank() || OrbitHomePage.isOrbitHomeUrl(rawUrl)) return ""
         return try {
             Uri.parse(rawUrl).host?.lowercase() ?: ""
         } catch (_: Exception) {
@@ -68,7 +68,7 @@ object UrlUtils {
 
     fun normalizeAddressInput(rawInput: String, httpsFirst: Boolean = true): String {
         val trimmed = rawInput.trim()
-        if (trimmed.isEmpty()) return "https://duckduckgo.com"
+        if (trimmed.isEmpty() || OrbitHomePage.isOrbitHomeUrl(trimmed)) return OrbitHomePage.ORBIT_HOME_URL
 
         if (isExplicitScheme(trimmed)) {
             if (isAllowedWebUrl(trimmed)) {

@@ -558,9 +558,10 @@ export function SidePanel(): React.JSX.Element {
             <div className="rounded-xl border border-slate-800 bg-[#181c28] p-3 space-y-1.5">
               <div className="font-semibold text-slate-100">2. Network Requests</div>
               <p className="text-[11px] text-slate-400">
-                Orbit only connects to websites you open, DuckDuckGo when you submit a search from
-                the address bar, Ghostery prebuilt filter lists once to cache ad/tracker rules
-                locally, and GitHub Releases (`ArvindKumar993978/browser`) to check for app updates.
+                Orbit only connects to websites you open, the private search provider when you submit
+                a search from Orbit Search or the address bar, Ghostery prebuilt filter lists once to
+                cache ad/tracker rules locally, and GitHub Releases (`ArvindKumar993978/browser`) to
+                check for app updates.
               </p>
             </div>
 

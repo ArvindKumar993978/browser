@@ -208,7 +208,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 0, d.dp(this@MainActivity, 6), 0)
         }
         addressInput = EditText(this).apply {
-            hint = "Search or enter URL..."
+            hint = "Search Orbit or enter URL..."
             setHintTextColor(Color.parseColor("#64748b"))
             setTextColor(Color.parseColor("#f1f5f9"))
             textSize = 13f
@@ -506,9 +506,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val defaults = listOf("https://www.google.com", "https://www.youtube.com", "https://duckduckgo.com")
+        val defaults = listOf(OrbitHomePage.ORBIT_HOME_URL, "https://www.google.com", "https://www.youtube.com")
         defaults.forEach { url ->
-            createTab(url, activate = false, workspaceId = activeWorkspaceId, privateTab = false)
+            val t = if (OrbitHomePage.isOrbitHomeUrl(url)) "Orbit Search" else "New Tab"
+            createTab(url, activate = false, title = t, workspaceId = activeWorkspaceId, privateTab = false)
         }
         if (UrlUtils.isAllowedWebUrl(launchUrl)) {
             createTab(launchUrl, activate = true)
@@ -527,13 +528,14 @@ class MainActivity : AppCompatActivity() {
         privateTab: Boolean = privateMode
     ): String {
         val settings = storage.getSettings()
-        val url = if (rawUrl.isNullOrBlank()) "https://duckduckgo.com" else UrlUtils.normalizeAddressInput(rawUrl, settings.httpsFirst)
+        val url = if (rawUrl.isNullOrBlank()) OrbitHomePage.ORBIT_HOME_URL else UrlUtils.normalizeAddressInput(rawUrl, settings.httpsFirst)
+        val resolvedTitle = if (title == "New Tab" && OrbitHomePage.isOrbitHomeUrl(url)) "Orbit Search" else title
         val id = UUID.randomUUID().toString()
         val tab = TabItem(
             id = id,
             workspaceId = workspaceId,
             isPrivate = privateTab,
-            title = title,
+            title = resolvedTitle,
             url = url,
             isSecure = url.startsWith("https://")
         )
@@ -648,6 +650,7 @@ class MainActivity : AppCompatActivity() {
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val targetUrl = request?.url?.toString() ?: return false
+                if (OrbitHomePage.isOrbitHomeUrl(targetUrl)) return false
                 if (!UrlUtils.isAllowedWebUrl(targetUrl)) return true
 
                 val settings = storage.getSettings()
@@ -671,6 +674,13 @@ class MainActivity : AppCompatActivity() {
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                 val reqUrl = request?.url?.toString() ?: return null
+                if (OrbitHomePage.isOrbitHomeUrl(reqUrl)) {
+                    return WebResourceResponse(
+                        "text/html",
+                        "utf-8",
+                        ByteArrayInputStream(OrbitHomePage.HTML.toByteArray(Charsets.UTF_8))
+                    )
+                }
                 if (request.isForMainFrame) return null
                 val settings = storage.getSettings()
                 if (!settings.adBlockGlobal) return null
@@ -725,7 +735,7 @@ class MainActivity : AppCompatActivity() {
                     tab.url = url
                     tab.isSecure = url.startsWith("https://")
                 }
-                tab.title = view?.title?.ifBlank { tab.url } ?: tab.url
+                tab.title = OrbitHomePage.sanitizeTabTitle(view?.title, tab.url)
                 tab.canGoBack = view?.canGoBack() ?: false
                 tab.canGoForward = view?.canGoForward() ?: false
                 val settings = storage.getSettings()
@@ -733,7 +743,7 @@ class MainActivity : AppCompatActivity() {
                 if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
                     view?.evaluateJavascript(adblocker.buildCosmeticScript(tab.url), null)
                 }
-                if (!tab.isPrivate && tab.lastError == null && tab.certError == null) {
+                if (!tab.isPrivate && tab.lastError == null && tab.certError == null && !OrbitHomePage.isOrbitHomeUrl(tab.url)) {
                     storage.addHistory(tab.url, tab.title)
                 }
                 if (tab.id == activeTabId) {
@@ -780,7 +790,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onReceivedTitle(view: WebView?, title: String?) {
                 if (!title.isNullOrBlank()) {
-                    tab.title = title
+                    tab.title = OrbitHomePage.sanitizeTabTitle(title, tab.url)
                     refreshTabsOnly()
                 }
             }
@@ -959,7 +969,10 @@ class MainActivity : AppCompatActivity() {
         val wsTabs = tabs.filter { it.workspaceId == activeWorkspaceId }
         if (wsTabs.isEmpty()) {
             activeTabId = null
-            createTab("https://duckduckgo.com", activate = true, workspaceId = activeWorkspaceId, privateTab = privateMode)
+            if (!privateMode) {
+                persistSession()
+            }
+            finish()
             return
         }
         if (activeTabId == tabId) {
@@ -1095,7 +1108,7 @@ class MainActivity : AppCompatActivity() {
         refreshTabsOnly()
 
         if (active != null && !addressInput.hasFocus()) {
-            addressInput.setText(active.url)
+            addressInput.setText(if (OrbitHomePage.isOrbitHomeUrl(active.url)) "" else active.url)
         }
         securityBadge.text = if (active?.isSecure == true) "🔒" else "🔓"
         btnBack.alpha = if (active?.canGoBack == true) 1f else 0.35f
@@ -1155,7 +1168,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor("#38bdf8"))
             background = d.roundedBg("#1a1e29", 8f, this@MainActivity)
             setPadding(d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 3), d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 3))
-            setOnClickListener { createTab("https://duckduckgo.com", activate = true, workspaceId = activeWorkspaceId, privateTab = privateMode) }
+            setOnClickListener { createTab(OrbitHomePage.ORBIT_HOME_URL, activate = true, title = "Orbit Search", workspaceId = activeWorkspaceId, privateTab = privateMode) }
         })
 
         if (closedTabs.isNotEmpty()) {
@@ -1275,14 +1288,14 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val other = tabs.firstOrNull { it.workspaceId == activeWorkspaceId && it.id != active.id }
-        val partnerId = other?.id ?: createTab("https://duckduckgo.com", activate = false, workspaceId = activeWorkspaceId, privateTab = privateMode)
+        val partnerId = other?.id ?: createTab(OrbitHomePage.ORBIT_HOME_URL, activate = false, title = "Orbit Search", workspaceId = activeWorkspaceId, privateTab = privateMode)
         splitPair = active.id to partnerId
         renderWebPanes()
         refreshChrome()
     }
 
     private fun togglePrivateNewTab() {
-        createTab("https://duckduckgo.com", activate = true, title = "Private Tab", workspaceId = activeWorkspaceId, privateTab = !privateMode)
+        createTab(OrbitHomePage.ORBIT_HOME_URL, activate = true, title = "Private Tab", workspaceId = activeWorkspaceId, privateTab = !privateMode)
     }
 
     private fun switchWorkspace(workspaceId: String) {
@@ -1292,7 +1305,7 @@ class MainActivity : AppCompatActivity() {
         if (wsTabs.isNotEmpty()) {
             switchTab(wsTabs.maxByOrNull { it.lastActiveAt }!!.id)
         } else {
-            createTab("https://duckduckgo.com", activate = true, workspaceId = workspaceId, privateTab = false)
+            createTab(OrbitHomePage.ORBIT_HOME_URL, activate = true, title = "Orbit Search", workspaceId = workspaceId, privateTab = false)
         }
     }
 
@@ -1305,8 +1318,8 @@ class MainActivity : AppCompatActivity() {
             onSwitchTab = { switchTab(it) },
             onAction = { cmd ->
                 when (cmd) {
-                    "new_tab" -> createTab("https://duckduckgo.com", activate = true)
-                    "private_tab" -> createTab("https://duckduckgo.com", activate = true, title = "Private Tab", privateTab = true)
+                    "new_tab" -> createTab(OrbitHomePage.ORBIT_HOME_URL, activate = true, title = "Orbit Search")
+                    "private_tab" -> createTab(OrbitHomePage.ORBIT_HOME_URL, activate = true, title = "Private Tab", privateTab = true)
                     "split" -> toggleSplitView()
                     "reader" -> openReaderMode()
                     "find" -> {

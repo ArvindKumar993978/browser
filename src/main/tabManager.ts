@@ -10,12 +10,16 @@ import type {
   TabState
 } from '../shared/types'
 import type { AdBlockerService } from './adblocker'
+import { sanitizeSearchTitle } from './orbitHome'
 import { extractSafeReaderArticle } from './reader'
 import type { BrowserStorage } from './storage'
 import {
+  ORBIT_HOME_URL,
   extractHostname,
   extractOrigin,
+  isAllowedNavigationUrl,
   isAllowedWebUrl,
+  isOrbitHomeUrl,
   isPrivateOrLocalHost,
   normalizeAddressInput
 } from './url'
@@ -27,9 +31,9 @@ const PANEL_WIDTH = 360
 const SIDEBAR_WIDTH = 224
 const SPLIT_GAP = 4
 const DEFAULT_START_URLS = [
+  ORBIT_HOME_URL,
   'https://www.google.com',
-  'https://www.youtube.com',
-  'https://duckduckgo.com'
+  'https://www.youtube.com'
 ]
 
 interface ManagedTab {
@@ -158,9 +162,10 @@ export class TabManager {
       }
     }
 
-    const startUrls = this.isPrivate ? ['https://duckduckgo.com'] : DEFAULT_START_URLS
+    const startUrls = this.isPrivate ? [ORBIT_HOME_URL] : DEFAULT_START_URLS
     for (const url of startUrls) {
-      this.createTab(url, false, 'New Tab', this.activeWorkspaceId)
+      const initialTitle = isOrbitHomeUrl(url) ? 'Orbit Search' : 'New Tab'
+      this.createTab(url, false, initialTitle, this.activeWorkspaceId)
     }
     if (this.tabs.length > 0) {
       this.switchTab(this.tabs[0].id)
@@ -420,7 +425,7 @@ export class TabManager {
       )
       this.switchTab(latest.id)
     } else {
-      this.createTab('https://duckduckgo.com', true, 'New Tab', workspaceId)
+      this.createTab(ORBIT_HOME_URL, true, 'Orbit Search', workspaceId)
     }
   }
 
@@ -464,7 +469,7 @@ export class TabManager {
       return
     }
 
-    const newId = this.createTab('https://duckduckgo.com', false, 'New Tab', this.activeWorkspaceId)
+    const newId = this.createTab(ORBIT_HOME_URL, false, 'Orbit Search', this.activeWorkspaceId)
     this.splitPair = [this.activeTabId, newId]
     this.layoutViews()
     this.broadcastState()
@@ -515,26 +520,28 @@ export class TabManager {
   public createTab(
     rawUrl?: string,
     activate = true,
-    initialTitle = 'New Tab',
+    initialTitle = 'Orbit Search',
     workspaceId = this.activeWorkspaceId
   ): string {
     const settings = this.storage.getSettings()
     const targetUrl = rawUrl
       ? normalizeAddressInput(rawUrl, settings.httpsFirst)
-      : 'https://duckduckgo.com'
+      : ORBIT_HOME_URL
+    const resolvedTitle =
+      initialTitle === 'Orbit Search' && !isOrbitHomeUrl(targetUrl) ? 'New Tab' : initialTitle
     const id = randomUUID()
 
     const state: TabState = {
       id,
       workspaceId,
-      title: initialTitle,
+      title: resolvedTitle,
       url: targetUrl,
       favicon: null,
       isLoading: true,
       isSleeping: false,
       canGoBack: false,
       canGoForward: false,
-      isSecure: targetUrl.startsWith('https://'),
+      isSecure: targetUrl.startsWith('https://') || isOrbitHomeUrl(targetUrl),
       zoomFactor: 1,
       blockedCount: 0,
       lastError: null,
@@ -651,7 +658,9 @@ export class TabManager {
     const wsRemaining = this.tabs.filter((t) => t.state.workspaceId === this.activeWorkspaceId)
     if (wsRemaining.length === 0) {
       this.activeTabId = null
-      this.createTab('https://duckduckgo.com', true, 'New Tab', this.activeWorkspaceId)
+      if (!this.window.isDestroyed()) {
+        this.window.close()
+      }
       return
     }
 
@@ -760,7 +769,7 @@ export class TabManager {
     tab.state.canContinueOverHttp = false
     tab.state.blockedCount = 0
     tab.state.url = url
-    tab.state.isSecure = url.startsWith('https://')
+    tab.state.isSecure = url.startsWith('https://') || isOrbitHomeUrl(url)
     this.readerArticle = null
 
     if (!tab.view || tab.view.webContents.isDestroyed()) {
@@ -902,7 +911,7 @@ export class TabManager {
   private persistSession(): void {
     if (this.isPrivate) return
     const sessionTabs = this.tabs
-      .filter((t) => isAllowedWebUrl(t.state.url))
+      .filter((t) => isAllowedNavigationUrl(t.state.url))
       .map((t) => ({
         url: t.state.url,
         title: t.state.title,
@@ -1100,12 +1109,12 @@ export class TabManager {
         template.push(
           { role: 'copy' },
           {
-            label: `Search DuckDuckGo for "${selected.slice(0, 28)}${selected.length > 28 ? '…' : ''}"`,
+            label: `Search Orbit for "${selected.slice(0, 28)}${selected.length > 28 ? '…' : ''}"`,
             click: () =>
               this.createTab(
                 `https://duckduckgo.com/?q=${encodeURIComponent(selected)}`,
                 true,
-                'Search',
+                'Orbit Search',
                 tab.state.workspaceId
               )
           },
@@ -1155,13 +1164,13 @@ export class TabManager {
     wc.on('did-stop-loading', () => {
       tab.state.isLoading = false
       syncNavFlags()
-      if (!this.isPrivate && !tab.state.lastError && !tab.state.certError) {
+      if (!this.isPrivate && !tab.state.lastError && !tab.state.certError && !isOrbitHomeUrl(tab.state.url)) {
         this.storage.addHistory(tab.state.url, tab.state.title)
       }
     })
 
     wc.on('page-title-updated', (_event, title) => {
-      tab.state.title = title || tab.state.url
+      tab.state.title = sanitizeSearchTitle(title, tab.state.url)
       this.broadcastState()
     })
 
@@ -1173,14 +1182,15 @@ export class TabManager {
     wc.on('did-navigate', (_event, url) => {
       tab.state.url = url
       tab.state.blockedCount = 0
-      tab.state.isSecure = url.startsWith('https://')
+      tab.state.isSecure = url.startsWith('https://') || isOrbitHomeUrl(url)
+      tab.state.title = sanitizeSearchTitle(tab.state.title, url)
       syncNavFlags()
     })
 
     wc.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (!isMainFrame) return
       tab.state.url = url
-      tab.state.isSecure = url.startsWith('https://')
+      tab.state.isSecure = url.startsWith('https://') || isOrbitHomeUrl(url)
       this.adblocker.applyCosmetics(wc, url, this.storage)
       syncNavFlags()
     })
@@ -1237,7 +1247,7 @@ export class TabManager {
     })
 
     wc.on('will-navigate', (event, url) => {
-      if (!isAllowedWebUrl(url) || this.adblocker.shouldBlockNavigationOrPopup(url, tab.state.url, this.storage)) {
+      if (!isAllowedNavigationUrl(url) || (isAllowedWebUrl(url) && this.adblocker.shouldBlockNavigationOrPopup(url, tab.state.url, this.storage))) {
         event.preventDefault()
         if (isAllowedWebUrl(url)) {
           tab.state.blockedCount += 1
@@ -1247,7 +1257,7 @@ export class TabManager {
     })
 
     wc.on('will-redirect', (event, url) => {
-      if (!isAllowedWebUrl(url) || this.adblocker.shouldBlockNavigationOrPopup(url, tab.state.url, this.storage)) {
+      if (!isAllowedNavigationUrl(url) || (isAllowedWebUrl(url) && this.adblocker.shouldBlockNavigationOrPopup(url, tab.state.url, this.storage))) {
         event.preventDefault()
         if (isAllowedWebUrl(url)) {
           tab.state.blockedCount += 1
@@ -1257,11 +1267,11 @@ export class TabManager {
     })
 
     wc.setWindowOpenHandler(({ url, disposition, features }) => {
-      if (!isAllowedWebUrl(url)) {
+      if (!isAllowedNavigationUrl(url)) {
         return { action: 'deny' }
       }
 
-      if (this.adblocker.shouldBlockNavigationOrPopup(url, tab.state.url, this.storage)) {
+      if (isAllowedWebUrl(url) && this.adblocker.shouldBlockNavigationOrPopup(url, tab.state.url, this.storage)) {
         tab.state.blockedCount += 1
         this.broadcastState()
         return { action: 'deny' }
@@ -1303,13 +1313,13 @@ export class TabManager {
     wc.on('did-create-window', (popupWindow) => {
       const pwc = popupWindow.webContents
       pwc.on('will-navigate', (event, url) => {
-        if (!isAllowedWebUrl(url)) event.preventDefault()
+        if (!isAllowedNavigationUrl(url)) event.preventDefault()
       })
       pwc.on('will-redirect', (event, url) => {
-        if (!isAllowedWebUrl(url)) event.preventDefault()
+        if (!isAllowedNavigationUrl(url)) event.preventDefault()
       })
       pwc.setWindowOpenHandler(({ url }) => {
-        if (isAllowedWebUrl(url)) {
+        if (isAllowedNavigationUrl(url)) {
           this.createTab(url, true, 'New Tab', tab.state.workspaceId)
         }
         return { action: 'deny' }
@@ -1369,7 +1379,7 @@ export class TabManager {
       }
       if (mod && key === 't') {
         event.preventDefault()
-        this.createTab('https://duckduckgo.com', true, 'New Tab', this.activeWorkspaceId)
+        this.createTab(ORBIT_HOME_URL, true, 'Orbit Search', this.activeWorkspaceId)
         return
       }
       if (mod && key === 'w' && this.activeTabId) {

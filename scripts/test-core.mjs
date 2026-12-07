@@ -3,12 +3,16 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  ORBIT_HOME_URL,
   extractHostname,
   extractOrigin,
+  isAllowedNavigationUrl,
   isAllowedWebUrl,
+  isOrbitHomeUrl,
   isPrivateOrLocalHost,
   normalizeAddressInput
 } from '../src/main/url.ts'
+import { sanitizeSearchTitle } from '../src/main/orbitHome.ts'
 
 let passed = 0
 let failed = 0
@@ -78,6 +82,23 @@ check('Extracts hostname and origin safely', () => {
   assert.equal(extractHostname('https://Sub.YouTube.com/watch?v=1'), 'sub.youtube.com')
   assert.equal(extractOrigin('https://Sub.YouTube.com/watch?v=1'), 'https://sub.youtube.com')
   assert.equal(extractOrigin('file:///C:/test.html'), '')
+  assert.equal(extractHostname(ORBIT_HOME_URL), '')
+})
+
+check('Handles Orbit Search homepage and hides DuckDuckGo title branding', () => {
+  assert.equal(normalizeAddressInput(''), ORBIT_HOME_URL)
+  assert.equal(isOrbitHomeUrl('orbit://home'), true)
+  assert.equal(isAllowedWebUrl(ORBIT_HOME_URL), false)
+  assert.equal(isAllowedNavigationUrl(ORBIT_HOME_URL), true)
+  assert.equal(sanitizeSearchTitle('Something', ORBIT_HOME_URL), 'Orbit Search')
+  assert.equal(
+    sanitizeSearchTitle('react tutorial at DuckDuckGo', 'https://duckduckgo.com/?q=react+tutorial'),
+    'react tutorial — Orbit Search'
+  )
+  assert.equal(
+    sanitizeSearchTitle('DuckDuckGo — Privacy, simplified.', 'https://duckduckgo.com/'),
+    'Orbit Search'
+  )
 })
 
 // 2. SQLite Storage Core Smoke Test (inside Electron's Node 24 runtime)

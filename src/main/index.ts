@@ -1,4 +1,4 @@
-import { app, BaseWindow, ipcMain, session, shell, WebContentsView } from 'electron'
+import { app, BaseWindow, ipcMain, protocol, session, shell, WebContentsView } from 'electron'
 import { randomUUID } from 'crypto'
 import { existsSync } from 'fs'
 import { basename, extname, join } from 'path'
@@ -11,10 +11,23 @@ import type {
   UpdateState
 } from '../shared/types'
 import { AdBlockerService } from './adblocker'
+import { ORBIT_HOME_HTML, isOrbitHomeUrl } from './orbitHome'
 import { BrowserStorage } from './storage'
 import { BASE_TOOLBAR_HEIGHT, TabManager } from './tabManager'
 import { UpdaterService } from './updater'
 import { extractHostname, isAllowedWebUrl } from './url'
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'orbit',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true
+    }
+  }
+])
 
 let storage: BrowserStorage
 let adblocker: AdBlockerService
@@ -24,6 +37,22 @@ const managers = new Map<number, TabManager>()
 const senderToManager = new Map<number, TabManager>()
 const activeDownloads = new Map<string, Electron.DownloadItem>()
 const wiredDownloadSessions = new WeakSet<Electron.Session>()
+const wiredOrbitProtocolSessions = new WeakSet<Electron.Session>()
+
+function wireOrbitProtocol(webSession: Electron.Session): void {
+  if (wiredOrbitProtocolSessions.has(webSession)) return
+  wiredOrbitProtocolSessions.add(webSession)
+
+  webSession.protocol.handle('orbit', (request) => {
+    if (isOrbitHomeUrl(request.url)) {
+      return new Response(ORBIT_HOME_HTML, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' }
+      })
+    }
+    return new Response('Not Found', { status: 404 })
+  })
+}
 
 function getUniqueDownloadPath(filename: string): string {
   const downloadsDir = app.getPath('downloads')
@@ -194,6 +223,7 @@ function createBrowserWindow(isPrivate = false): TabManager {
     }
   })
 
+  wireOrbitProtocol(webSession)
   wireSessionDownloads(webSession)
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']

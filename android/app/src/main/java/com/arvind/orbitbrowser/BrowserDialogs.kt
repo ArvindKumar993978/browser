@@ -572,7 +572,7 @@ object BrowserDialogs {
 
                     val c2 = makeCard(context)
                     c2.addView(sectionHeader(context, "2. NETWORK REQUESTS"))
-                    c2.addView(bodyText(context, "Orbit only connects to websites you open and DuckDuckGo when you submit a search from the address bar."))
+                    c2.addView(bodyText(context, "Orbit only connects to websites you open and the private search provider when you submit a search from Orbit Search or the address bar."))
                     body.addView(c2)
 
                     val c3 = makeCard(context)
