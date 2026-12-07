@@ -11,14 +11,40 @@ android {
         applicationId = "com.arvind.orbitbrowser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.1.11"
+        versionCode = 12
+        versionName = "0.1.12"
+    }
+
+    val ksPath = System.getenv("ORBIT_KEYSTORE_PATH")
+    val ksPass = System.getenv("ORBIT_KEYSTORE_PASSWORD")
+    val ksAlias = System.getenv("ORBIT_KEY_ALIAS")
+    val keyPass = System.getenv("ORBIT_KEY_PASSWORD")
+    val hasReleaseSigning =
+        !ksPath.isNullOrBlank() &&
+            file(ksPath).exists() &&
+            !ksPass.isNullOrBlank() &&
+            !ksAlias.isNullOrBlank() &&
+            !keyPass.isNullOrBlank()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(ksPath!!)
+                storePassword = ksPass
+                keyAlias = ksAlias
+                keyPassword = keyPass
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
