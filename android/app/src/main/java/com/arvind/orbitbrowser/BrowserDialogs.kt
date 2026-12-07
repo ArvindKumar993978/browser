@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -515,6 +516,34 @@ object BrowserDialogs {
                     protCard.addView(sleepBtn)
                     body.addView(protCard)
 
+                    val updateCard = makeCard(context)
+                    updateCard.addView(sectionHeader(context, "APP UPDATES"))
+                    val verText = bodyText(
+                        context,
+                        "Installed: Orbit v${AppUpdater.getCurrentVersionName(context)}"
+                    )
+                    updateCard.addView(verText)
+                    val checkUpdateBtn = Button(context).apply {
+                        text = "Check for Updates"
+                        setOnClickListener {
+                            text = "Checking..."
+                            isEnabled = false
+                            AppUpdater.checkLatestRelease(context) { info ->
+                                isEnabled = true
+                                text = "Check for Updates"
+                                if (info == null) {
+                                    Toast.makeText(context, "Could not reach GitHub Releases.", Toast.LENGTH_SHORT).show()
+                                } else if (info.updateAvailable) {
+                                    showUpdateDialog(context, info)
+                                } else {
+                                    verText.text = "You are on the latest version (v${info.currentVersion})."
+                                }
+                            }
+                        }
+                    }
+                    updateCard.addView(checkUpdateBtn)
+                    body.addView(updateCard)
+
                     val clearCard = makeCard(context)
                     clearCard.addView(sectionHeader(context, "CLEAR BROWSING DATA"))
                     val rangeSpinner = Spinner(context).apply {
@@ -687,5 +716,86 @@ object BrowserDialogs {
         row.addView(textCol)
         row.addView(delBtn)
         return row
+    }
+
+    fun showUpdateDialog(context: Context, info: AppReleaseInfo) {
+        val dialog = AlertDialog.Builder(context).create()
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#0f1117"))
+            setPadding(dp(context, 18), dp(context, 18), dp(context, 18), dp(context, 16))
+        }
+
+        root.addView(TextView(context).apply {
+            text = "Orbit v${info.latestVersion} Available"
+            setTextColor(Color.parseColor("#6ee7b7"))
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+        })
+        root.addView(TextView(context).apply {
+            text = "Current version: v${info.currentVersion}"
+            setTextColor(Color.parseColor("#94a3b8"))
+            textSize = 12f
+            setPadding(0, dp(context, 4), 0, dp(context, 10))
+        })
+
+        val statusView = TextView(context).apply {
+            text = info.releaseNotes.ifBlank {
+                "Tap Download & Install to update Orbit Browser in-place without losing your tabs or bookmarks."
+            }
+            setTextColor(Color.parseColor("#e2e8f0"))
+            textSize = 12.5f
+            setPadding(0, 0, 0, dp(context, 14))
+        }
+        root.addView(statusView)
+
+        val btnRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+        val cancelBtn = Button(context).apply {
+            text = "Later"
+            setOnClickListener { dialog.dismiss() }
+        }
+        val installBtn = Button(context).apply {
+            text = if (info.apkDownloadUrl != null) "Download & Install" else "Open Release"
+            setBackgroundColor(Color.parseColor("#059669"))
+            setTextColor(Color.WHITE)
+            setOnClickListener {
+                val apkUrl = info.apkDownloadUrl
+                if (apkUrl == null) {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.releasePageUrl)))
+                    dialog.dismiss()
+                    return@setOnClickListener
+                }
+                isEnabled = false
+                text = "Downloading 0%"
+                AppUpdater.downloadAndInstallApk(
+                    context = context,
+                    downloadUrl = apkUrl,
+                    latestVersion = info.latestVersion,
+                    onProgress = { pct ->
+                        text = "Downloading $pct%"
+                        statusView.text = "Downloading Orbit v${info.latestVersion} ($pct%)..."
+                    },
+                    onError = { err ->
+                        isEnabled = true
+                        text = "Retry"
+                        statusView.text = err
+                    },
+                    onReadyToInstall = {
+                        isEnabled = true
+                        text = "Install Now"
+                        statusView.text = "Download complete! Opening Android installer..."
+                    }
+                )
+            }
+        }
+        btnRow.addView(cancelBtn)
+        btnRow.addView(installBtn)
+        root.addView(btnRow)
+
+        dialog.setView(root)
+        dialog.show()
     }
 }

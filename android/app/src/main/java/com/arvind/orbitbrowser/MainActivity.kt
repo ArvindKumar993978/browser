@@ -86,6 +86,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnBack: TextView
     private lateinit var btnForward: TextView
     private lateinit var btnReload: TextView
+    private lateinit var updateBadge: TextView
     private lateinit var btnSplit: TextView
     private lateinit var btnPrivate: TextView
     private lateinit var progressBar: ProgressBar
@@ -109,6 +110,7 @@ class MainActivity : AppCompatActivity() {
     private var customFullscreenView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var pendingPermAction: ((Boolean, Boolean) -> Unit)? = null
+    private var latestReleaseInfo: AppReleaseInfo? = null
 
     private val sleepChecker = object : Runnable {
         override fun run() {
@@ -128,7 +130,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storage = OrbitStorage(this)
-        adblocker.initialize(this)
+        adblocker.initializeAsync(this)
 
         ContextCompat.registerReceiver(
             this,
@@ -142,6 +144,7 @@ class MainActivity : AppCompatActivity() {
         initializeTabs(intent?.dataString)
 
         handler.postDelayed(sleepChecker, 30_000L)
+        handler.postDelayed({ checkForAppUpdates() }, 4_000L)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -172,6 +175,26 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         updateSplitOrientation()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_MODERATE || level == TRIM_MEMORY_RUNNING_LOW) {
+            sleepInactiveTabs()
+        }
+    }
+
+    private fun checkForAppUpdates() {
+        AppUpdater.checkLatestRelease(this) { info ->
+            if (isFinishing || isDestroyed || info == null) return@checkLatestRelease
+            latestReleaseInfo = info
+            if (info.updateAvailable) {
+                updateBadge.text = "⬇ v${info.latestVersion}"
+                updateBadge.visibility = View.VISIBLE
+            } else {
+                updateBadge.visibility = View.GONE
+            }
+        }
     }
 
     private fun buildLayout() {
@@ -282,8 +305,23 @@ class MainActivity : AppCompatActivity() {
         navBar.addView(omnibox)
 
         btnReload = navIcon("↻") { reloadOrStopActive() }
+        updateBadge = TextView(this).apply {
+            text = "⬇ Update"
+            textSize = 11f
+            setTextColor(Color.parseColor("#6ee7b7"))
+            background = d.roundedBg("#065f46", 12f, this@MainActivity, "#10b981")
+            setPadding(d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = d.dp(this@MainActivity, 4)
+            }
+            setOnClickListener {
+                latestReleaseInfo?.let { BrowserDialogs.showUpdateDialog(this@MainActivity, it) }
+            }
+        }
         val btnMenu = navIcon("☰") { openSidePanel("privacy") }
         navBar.addView(btnReload)
+        navBar.addView(updateBadge)
         navBar.addView(btnMenu)
         topHeader.addView(navBar)
 
@@ -549,7 +587,8 @@ class MainActivity : AppCompatActivity() {
         activate: Boolean = true,
         title: String = "New Tab",
         workspaceId: String = activeWorkspaceId,
-        privateTab: Boolean = privateMode
+        privateTab: Boolean = privateMode,
+        mountImmediately: Boolean = activate
     ): String {
         val settings = storage.getSettings()
         val url = if (rawUrl.isNullOrBlank()) OrbitHomePage.ORBIT_HOME_URL else UrlUtils.normalizeAddressInput(rawUrl, settings.httpsFirst)
@@ -561,10 +600,14 @@ class MainActivity : AppCompatActivity() {
             isPrivate = privateTab,
             title = resolvedTitle,
             url = url,
+            isLoading = mountImmediately,
+            isSleeping = !mountImmediately,
             isSecure = url.startsWith("https://")
         )
         tabs.add(tab)
-        mountWebView(tab)
+        if (mountImmediately) {
+            mountWebView(tab)
+        }
         if (activate) {
             activeWorkspaceId = workspaceId
             privateMode = privateTab
@@ -1318,7 +1361,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val other = tabs.firstOrNull { it.workspaceId == activeWorkspaceId && it.id != active.id }
-        val partnerId = other?.id ?: createTab(OrbitHomePage.ORBIT_HOME_URL, activate = false, title = "Orbit Search", workspaceId = activeWorkspaceId, privateTab = privateMode)
+        val partnerId = other?.id ?: createTab(OrbitHomePage.ORBIT_HOME_URL, activate = false, title = "Orbit Search", workspaceId = activeWorkspaceId, privateTab = privateMode, mountImmediately = true)
         splitPair = active.id to partnerId
         renderWebPanes()
         refreshChrome()

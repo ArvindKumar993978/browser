@@ -3,15 +3,22 @@ package com.arvind.orbitbrowser
 import android.content.Context
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.util.Arrays
 import java.util.concurrent.ConcurrentHashMap
 
 class AdBlocker {
     private val downgradedHttpHosts = ConcurrentHashMap.newKeySet<String>()
-    private val blockedHosts = HashSet<String>(130_000)
+
+    @Volatile
+    private var blockedDomainHashes: LongArray = LongArray(0)
+
     @Volatile
     private var loadedFromAssets = false
 
-    private val fallbackHosts = listOf(
+    @Volatile
+    private var loadingStarted = false
+
+    private val fallbackHosts = hashSetOf(
         "doubleclick.net",
         "googlesyndication.com",
         "googleadservices.com",
@@ -65,27 +72,51 @@ class AdBlocker {
         "doubleclick.net/"
     )
 
+    fun initializeAsync(context: Context) {
+        if (loadedFromAssets || loadingStarted) return
+        loadingStarted = true
+        val appContext = context.applicationContext
+        Thread({
+            initialize(appContext)
+        }, "orbit-adblock-init").start()
+    }
+
     @Synchronized
     fun initialize(context: Context) {
         if (loadedFromAssets) return
-        fallbackHosts.forEach { blockedHosts.add(it) }
         try {
+            var buffer = LongArray(135_000)
+            var count = 0
             context.assets.open("adblock_domains.txt").use { stream ->
                 BufferedReader(InputStreamReader(stream), 32_768).use { reader ->
                     var line = reader.readLine()
                     while (line != null) {
-                        val trimmed = line.trim()
+                        val trimmed = line.trim().lowercase()
                         if (trimmed.isNotEmpty()) {
-                            blockedHosts.add(trimmed)
+                            if (count == buffer.size) {
+                                buffer = buffer.copyOf(buffer.size + 32_000)
+                            }
+                            buffer[count++] = fnv1a64(trimmed)
                         }
                         line = reader.readLine()
                     }
                 }
             }
+            Arrays.sort(buffer, 0, count)
+            blockedDomainHashes = buffer.copyOf(count)
             loadedFromAssets = true
         } catch (_: Exception) {
-            // Fallback list remains active
+            // Fallback host set remains active
         }
+    }
+
+    private fun fnv1a64(text: String): Long {
+        var hash = -3750763034362895579L // FNV-1a 64-bit offset basis
+        for (i in 0 until text.length) {
+            hash = hash xor text[i].code.toLong()
+            hash *= 1099511628211L
+        }
+        return hash
     }
 
     fun allowHttpFallbackForHost(hostname: String) {
@@ -110,9 +141,13 @@ class AdBlocker {
             return false
         }
 
+        val hashes = blockedDomainHashes
         var probe = reqHost
         while (probe.contains('.')) {
-            if (blockedHosts.contains(probe)) return true
+            if (fallbackHosts.contains(probe)) return true
+            if (hashes.isNotEmpty() && Arrays.binarySearch(hashes, fnv1a64(probe)) >= 0) {
+                return true
+            }
             probe = probe.substringAfter('.')
         }
         return false
