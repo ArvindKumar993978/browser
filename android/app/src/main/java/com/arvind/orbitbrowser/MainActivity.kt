@@ -568,10 +568,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val defaults = listOf(OrbitHomePage.ORBIT_HOME_URL, "https://www.google.com", "https://www.youtube.com")
+        val defaults = listOf(OrbitHomePage.ORBIT_HOME_URL)
         defaults.forEach { url ->
-            val t = if (OrbitHomePage.isOrbitHomeUrl(url)) "Orbit Search" else "New Tab"
-            createTab(url, activate = false, title = t, workspaceId = activeWorkspaceId, privateTab = false)
+            createTab(url, activate = false, title = "Orbit Search", workspaceId = activeWorkspaceId, privateTab = false)
         }
         if (UrlUtils.isAllowedWebUrl(launchUrl)) {
             createTab(launchUrl, activate = true)

@@ -30,11 +30,7 @@ const PERMISSION_BAR_HEIGHT = 44
 const PANEL_WIDTH = 360
 const SIDEBAR_WIDTH = 224
 const SPLIT_GAP = 4
-const DEFAULT_START_URLS = [
-  ORBIT_HOME_URL,
-  'https://www.google.com',
-  'https://www.youtube.com'
-]
+const DEFAULT_START_URLS = [ORBIT_HOME_URL]
 
 interface ManagedTab {
   id: string

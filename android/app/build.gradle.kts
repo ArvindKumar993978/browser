@@ -11,8 +11,8 @@ android {
         applicationId = "com.arvind.orbitbrowser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.1.10"
+        versionCode = 11
+        versionName = "0.1.11"
     }
 
     buildTypes {
