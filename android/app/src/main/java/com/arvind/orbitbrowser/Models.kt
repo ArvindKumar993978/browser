@@ -1,7 +1,5 @@
 package com.arvind.orbitbrowser
 
-import android.webkit.WebView
-
 data class WorkspaceItem(
     val id: String,
     val name: String,
@@ -16,6 +14,7 @@ data class TabItem(
     var url: String,
     var isLoading: Boolean = true,
     var isSleeping: Boolean = false,
+    var isPlayingAudio: Boolean = false,
     var canGoBack: Boolean = false,
     var canGoForward: Boolean = false,
     var isSecure: Boolean = true,
@@ -24,7 +23,7 @@ data class TabItem(
     var certError: String? = null,
     var canContinueOverHttp: Boolean = false,
     var lastActiveAt: Long = System.currentTimeMillis(),
-    var webView: WebView? = null
+    var webView: OrbitWebView? = null
 )
 
 data class ClosedTabEntry(

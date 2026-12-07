@@ -579,7 +579,7 @@ export class TabManager {
         webviewTag: false,
         webSecurity: true,
         allowRunningInsecureContent: false,
-        backgroundThrottling: true
+        backgroundThrottling: false
       }
     })
 

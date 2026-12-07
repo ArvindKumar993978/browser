@@ -3,10 +3,12 @@ package com.arvind.orbitbrowser
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.DownloadManager
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -28,6 +30,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
@@ -48,6 +51,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -113,10 +117,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val stopPlaybackReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == MediaPlaybackService.ACTION_PAUSE_ALL_TABS) {
+                pauseAllTabMedia()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storage = OrbitStorage(this)
         adblocker.initialize(this)
+
+        ContextCompat.registerReceiver(
+            this,
+            stopPlaybackReceiver,
+            IntentFilter(MediaPlaybackService.ACTION_PAUSE_ALL_TABS),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
 
         buildLayout()
         handleBackPress()
@@ -136,12 +155,17 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         persistSession()
+        syncBackgroundMediaService()
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(sleepChecker)
+        try {
+            unregisterReceiver(stopPlaybackReceiver)
+        } catch (_: Exception) {}
         persistSession()
-        tabs.forEach { it.webView?.destroy() }
+        tabs.forEach { destroyTabView(it) }
+        stopService(Intent(this, MediaPlaybackService::class.java))
         super.onDestroy()
     }
 
@@ -553,13 +577,15 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun mountWebView(tab: TabItem) {
-        val wv = WebView(this)
+        val wv = OrbitWebView(this)
         tab.webView = wv
         tab.isSleeping = false
         tab.isLoading = true
         tab.lastError = null
         tab.certError = null
         tab.canContinueOverHttp = false
+
+        wv.addJavascriptInterface(OrbitMediaBridge(tab), "__orbitMediaBridge")
 
         wv.settings.apply {
             javaScriptEnabled = true
@@ -707,6 +733,7 @@ class MainActivity : AppCompatActivity() {
                     tab.isSecure = url.startsWith("https://")
                     tab.blockedCount = 0
                 }
+                view?.evaluateJavascript(BACKGROUND_MEDIA_SCRIPT, null)
                 val settings = storage.getSettings()
                 val pageHost = UrlUtils.extractHostname(tab.url)
                 if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
@@ -720,6 +747,7 @@ class MainActivity : AppCompatActivity() {
                 if (!url.isNullOrBlank()) {
                     tab.url = url
                     tab.isSecure = url.startsWith("https://")
+                    view?.evaluateJavascript(BACKGROUND_MEDIA_SCRIPT, null)
                     val settings = storage.getSettings()
                     val pageHost = UrlUtils.extractHostname(url)
                     if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
@@ -738,6 +766,7 @@ class MainActivity : AppCompatActivity() {
                 tab.title = OrbitHomePage.sanitizeTabTitle(view?.title, tab.url)
                 tab.canGoBack = view?.canGoBack() ?: false
                 tab.canGoForward = view?.canGoForward() ?: false
+                view?.evaluateJavascript(BACKGROUND_MEDIA_SCRIPT, null)
                 val settings = storage.getSettings()
                 val pageHost = UrlUtils.extractHostname(tab.url)
                 if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
@@ -963,8 +992,8 @@ class MainActivity : AppCompatActivity() {
         if (splitPair?.first == tabId || splitPair?.second == tabId) {
             splitPair = null
         }
-        removed.webView?.destroy()
-        removed.webView = null
+        destroyTabView(removed)
+        syncBackgroundMediaService()
 
         val wsTabs = tabs.filter { it.workspaceId == activeWorkspaceId }
         if (wsTabs.isEmpty()) {
@@ -972,6 +1001,7 @@ class MainActivity : AppCompatActivity() {
             if (!privateMode) {
                 persistSession()
             }
+            stopService(Intent(this, MediaPlaybackService::class.java))
             finish()
             return
         }
@@ -1416,9 +1446,8 @@ class MainActivity : AppCompatActivity() {
     private fun sleepInactiveTabs(): Int {
         var slept = 0
         tabs.forEach { tab ->
-            if (tab.id != activeTabId && tab.id != splitPair?.first && tab.id != splitPair?.second && !tab.isSleeping && tab.webView != null && !tab.isLoading) {
-                tab.webView?.destroy()
-                tab.webView = null
+            if (tab.id != activeTabId && tab.id != splitPair?.first && tab.id != splitPair?.second && !tab.isSleeping && !tab.isPlayingAudio && tab.webView != null && !tab.isLoading) {
+                destroyTabView(tab)
                 tab.isSleeping = true
                 slept += 1
             }
@@ -1433,14 +1462,120 @@ class MainActivity : AppCompatActivity() {
         val cutoff = System.currentTimeMillis() - mins * 60_000L
         var slept = 0
         tabs.forEach { tab ->
-            if (tab.id != activeTabId && tab.id != splitPair?.first && tab.id != splitPair?.second && !tab.isSleeping && tab.webView != null && !tab.isLoading && tab.lastActiveAt <= cutoff) {
-                tab.webView?.destroy()
-                tab.webView = null
+            if (tab.id != activeTabId && tab.id != splitPair?.first && tab.id != splitPair?.second && !tab.isSleeping && !tab.isPlayingAudio && tab.webView != null && !tab.isLoading && tab.lastActiveAt <= cutoff) {
+                destroyTabView(tab)
                 tab.isSleeping = true
                 slept += 1
             }
         }
         if (slept > 0) refreshTabsOnly()
+    }
+
+    private inner class OrbitMediaBridge(private val tab: TabItem) {
+        @JavascriptInterface
+        fun setPlaying(playing: Boolean) {
+            handler.post {
+                if (tab.isPlayingAudio != playing) {
+                    tab.isPlayingAudio = playing
+                    syncBackgroundMediaService()
+                }
+            }
+        }
+    }
+
+    private fun destroyTabView(tab: TabItem) {
+        tab.isPlayingAudio = false
+        val wv = tab.webView ?: return
+        wv.keepAliveInBackground = false
+        try {
+            wv.evaluateJavascript("document.querySelectorAll('video,audio').forEach(m=>{try{m.pause();m.src='';}catch(e){}});", null)
+            wv.stopLoading()
+            wv.loadUrl("about:blank")
+            wv.destroy()
+        } catch (_: Exception) {}
+        tab.webView = null
+    }
+
+    private fun pauseAllTabMedia() {
+        tabs.forEach { tab ->
+            tab.isPlayingAudio = false
+            tab.webView?.evaluateJavascript(
+                "document.querySelectorAll('video,audio').forEach(m=>{try{m.pause();}catch(e){}});",
+                null
+            )
+        }
+        syncBackgroundMediaService()
+    }
+
+    private fun syncBackgroundMediaService() {
+        val playingTab = tabs.firstOrNull { it.isPlayingAudio && it.webView != null }
+        val serviceIntent = Intent(this, MediaPlaybackService::class.java)
+        if (playingTab != null && !isFinishing && !isDestroyed) {
+            serviceIntent.putExtra(MediaPlaybackService.EXTRA_TITLE, playingTab.title)
+            try {
+                ContextCompat.startForegroundService(this, serviceIntent)
+            } catch (_: Exception) {}
+        } else {
+            stopService(serviceIntent)
+        }
+    }
+
+    companion object {
+        private val BACKGROUND_MEDIA_SCRIPT = """
+            (() => {
+              if (window.__orbitBgMediaGuard) return;
+              window.__orbitBgMediaGuard = true;
+              const isYoutube = /(?:^|\.)youtube\.com$/.test(location.hostname);
+              const isAnyMediaPlaying = () => {
+                try {
+                  return Array.from(document.querySelectorAll('video, audio')).some(
+                    (m) => !m.paused && !m.ended
+                  );
+                } catch (e) {
+                  return false;
+                }
+              };
+              const shouldKeepVisible = () => isYoutube || isAnyMediaPlaying();
+              const origHiddenDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden') || Object.getOwnPropertyDescriptor(document, 'hidden');
+              const origVisDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState') || Object.getOwnPropertyDescriptor(document, 'visibilityState');
+              try {
+                Object.defineProperty(document, 'hidden', {
+                  get: () => (shouldKeepVisible() ? false : (origHiddenDesc?.get ? origHiddenDesc.get.call(document) : false)),
+                  configurable: true
+                });
+                Object.defineProperty(document, 'visibilityState', {
+                  get: () => (shouldKeepVisible() ? 'visible' : (origVisDesc?.get ? origVisDesc.get.call(document) : 'visible')),
+                  configurable: true
+                });
+                Object.defineProperty(document, 'webkitHidden', {
+                  get: () => (shouldKeepVisible() ? false : (origHiddenDesc?.get ? origHiddenDesc.get.call(document) : false)),
+                  configurable: true
+                });
+                Object.defineProperty(document, 'webkitVisibilityState', {
+                  get: () => (shouldKeepVisible() ? 'visible' : (origVisDesc?.get ? origVisDesc.get.call(document) : 'visible')),
+                  configurable: true
+                });
+              } catch (e) {}
+              const blockVis = (e) => {
+                if (shouldKeepVisible()) {
+                  e.stopImmediatePropagation();
+                }
+              };
+              document.addEventListener('visibilitychange', blockVis, true);
+              document.addEventListener('webkitvisibilitychange', blockVis, true);
+              const syncState = () => {
+                try {
+                  if (window.__orbitMediaBridge) {
+                    window.__orbitMediaBridge.setPlaying(isAnyMediaPlaying());
+                  }
+                } catch (e) {}
+              };
+              ['play', 'playing', 'pause', 'ended', 'emptied'].forEach((evt) => {
+                document.addEventListener(evt, () => setTimeout(syncState, 50), true);
+              });
+              setInterval(syncState, 2500);
+            })();
+        """.trimIndent()
     }
 
     private fun persistSession() {

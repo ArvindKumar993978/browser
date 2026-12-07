@@ -91,6 +91,12 @@ const YOUTUBE_AD_GUARD_JS = `(() => {
   if (window.__orbitYtAdGuard) return;
   window.__orbitYtAdGuard = true;
 
+  try {
+    Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
+    Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });
+    document.addEventListener('visibilitychange', (e) => { e.stopImmediatePropagation(); }, true);
+  } catch {}
+
   const stripAds = (obj) => {
     if (!obj || typeof obj !== 'object') return obj;
     try {
