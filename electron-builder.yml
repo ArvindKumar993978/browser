@@ -35,3 +35,16 @@ nsis:
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   installerHeaderIcon: build/icon.ico
+linux:
+  icon: build/icon.png
+  category: Network;WebBrowser
+  synopsis: Fast, privacy-focused multi-tab browser with built-in ad shield
+  maintainer: Arvind Kumar
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  artifactName: Orbit-Browser-Linux-${version}-${arch}.${ext}

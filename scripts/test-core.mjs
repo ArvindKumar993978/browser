@@ -47,10 +47,14 @@ check('Converts unsafe schemes in omnibox into DuckDuckGo search', () => {
   assert.ok(normalizeAddressInput('file:///C:/secret').startsWith('https://duckduckgo.com/?q='))
 })
 
-check('Parses localhost:3000 and localhost/app as http://', () => {
+check('Parses localhost:3000, *.localhost, *.local, 0.0.0.0, and devbox:8080 as http://', () => {
   assert.equal(normalizeAddressInput('localhost:3000'), 'http://localhost:3000/')
-  assert.equal(normalizeAddressInput('localhost/api'), 'http://localhost/api')
+  assert.equal(normalizeAddressInput('localhost/app'), 'http://localhost/app')
   assert.equal(normalizeAddressInput('localhost'), 'http://localhost/')
+  assert.equal(normalizeAddressInput('app.localhost:5173'), 'http://app.localhost:5173/')
+  assert.equal(normalizeAddressInput('devbox.local:8080/health'), 'http://devbox.local:8080/health')
+  assert.equal(normalizeAddressInput('0.0.0.0:3000'), 'http://0.0.0.0:3000/')
+  assert.equal(normalizeAddressInput('myserver:4000'), 'http://myserver:4000/')
 })
 
 check('Upgrades localhost.evil.com to https:// (does not confuse with localhost)', () => {

@@ -40,10 +40,17 @@ object UrlUtils {
         }
     }
 
-    fun isPrivateOrLocalHost(hostname: String): Boolean {
+    fun isPrivateOrLocalHost(hostname: string): Boolean {
         val host = hostname.lowercase().removePrefix("[").removeSuffix("]")
         if (host.isEmpty()) return false
-        if (host == "localhost" || host == "::1") return true
+        if (
+            host == "localhost" ||
+            !host.contains('.') ||
+            host.endsWith(".localhost") ||
+            host.endsWith(".local") ||
+            host == "0.0.0.0" ||
+            host == "::1"
+        ) return true
         if (host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.")) {
             return true
         }
@@ -60,7 +67,7 @@ object UrlUtils {
         val prefix = match.groupValues[1].lowercase()
         val rest = match.groupValues[2]
         if (prefix == "http" || prefix == "https") return true
-        if (Regex("^\\d{1,5}(/|$)").containsMatchIn(rest) && (prefix == "localhost" || prefix.contains("."))) {
+        if (Regex("^\\d{1,5}(/|$)").containsMatchIn(rest) && Regex("^[a-z0-9.-]+$", RegexOption.IGNORE_CASE).matches(prefix)) {
             return false
         }
         return true
@@ -85,6 +92,7 @@ object UrlUtils {
 
         val looksLikeHost = !trimmed.contains(" ") && (
             trimmed == "localhost" ||
+                Regex("^[a-z0-9.-]+:\\d{1,5}(/|$)", RegexOption.IGNORE_CASE).containsMatchIn(trimmed) ||
                 Regex("^localhost[:/]").containsMatchIn(trimmed) ||
                 Regex("^\\[[0-9a-fA-F:]+](:\\d+)?(/|$)").containsMatchIn(trimmed) ||
                 Regex("^\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?(/|$)").containsMatchIn(trimmed) ||

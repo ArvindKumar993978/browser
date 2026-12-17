@@ -345,7 +345,7 @@
 
   <main class="container">
     <section class="hero">
-      <span class="pill" id="version-pill">Windows (x64) &amp; Android (.apk) · Version 0.1.12 · Zero Telemetry</span>
+      <span class="pill" id="version-pill">Windows · Linux · Android (.apk) · Version 0.1.12 · Zero Telemetry</span>
       <h1>A Fast, Private Browser Built for Everyday Speed &amp; Focus</h1>
       <p>
         Orbit Browser combines Chromium's web compatibility with Workspaces, Vertical Tabs, Split View,
@@ -368,6 +368,14 @@
           Download for Android (.apk)
         </a>
         <a
+          id="hero-linux"
+          class="btn-primary"
+          style="background: linear-gradient(135deg, #ea580c, #d97706); box-shadow: 0 12px 30px rgba(234, 88, 12, 0.26);"
+          href="https://github.com/ArvindKumar993978/browser/releases/download/v0.1.12/Orbit-Browser-Linux-0.1.12-x86_64.AppImage"
+        >
+          Download for Linux (.AppImage)
+        </a>
+        <a
           class="btn-secondary"
           href="https://github.com/ArvindKumar993978/browser/releases/latest"
           target="_blank"
@@ -377,7 +385,7 @@
         </a>
       </div>
       <div class="meta-line" id="file-meta">
-        Windows (.exe ~119 MB) · Android (.apk ~5 MB) · Built-in Auto-Updater · Open Architecture
+        Windows (.exe) · Linux (.AppImage / .deb) · Android (.apk) · Zero Telemetry
       </div>
 
       <div class="mockup-wrap" aria-label="Orbit Browser Interface Preview">
@@ -499,8 +507,9 @@
       .then((release) => {
         if (!release || !Array.isArray(release.assets)) return;
         const exe = release.assets.find((a) => a.name && a.name.endsWith('.exe') && !a.name.includes('__uninstaller'));
+        const appImage = release.assets.find((a) => a.name && a.name.endsWith('.AppImage'));
         const apk = release.assets.find((a) => a.name && a.name.endsWith('.apk'));
-        const tag = release.tag_name || 'v0.1.4';
+        const tag = release.tag_name || 'v0.1.12';
         if (exe) {
           document.getElementById('hero-download').href = exe.browser_download_url;
           document.getElementById('nav-download').href = exe.browser_download_url;
@@ -512,12 +521,16 @@
         if (apk) {
           document.getElementById('hero-android').href = apk.browser_download_url;
         }
+        if (appImage) {
+          document.getElementById('hero-linux').href = appImage.browser_download_url;
+        }
         document.getElementById('nav-download').textContent = 'Download ' + tag;
-        document.getElementById('version-pill').textContent = 'Windows (x64) & Android (.apk) · ' + tag + ' · Zero Telemetry';
+        document.getElementById('version-pill').textContent = 'Windows · Linux · Android (.apk) · ' + tag + ' · Zero Telemetry';
         const winMb = exe ? Math.round((exe.size || 125000000) / (1024 * 1024)) : 119;
+        const linMb = appImage ? Math.round((appImage.size || 110000000) / (1024 * 1024)) : 105;
         const apkMb = apk ? Math.max(1, Math.round((apk.size || 5000000) / (1024 * 1024))) : 5;
         document.getElementById('file-meta').textContent =
-          'Windows (.exe ~' + winMb + ' MB) · Android (.apk ~' + apkMb + ' MB) · Zero Telemetry';
+          'Windows (.exe ~' + winMb + ' MB) · Linux (.AppImage ~' + linMb + ' MB) · Android (.apk ~' + apkMb + ' MB) · Zero Telemetry';
       })
       .catch(() => {});
   </script>

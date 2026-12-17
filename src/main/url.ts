@@ -49,9 +49,18 @@ export function extractOrigin(rawUrl: string): string {
  * Returns true for localhost, IPv6 loopback, and RFC1918/loopback IPv4 addresses.
  */
 export function isPrivateOrLocalHost(hostname: string): boolean {
-  const host = hostname.toLowerCase()
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
   if (!host) return false
-  if (host === 'localhost' || host === '::1' || host === '[::1]') return true
+  if (
+    host === 'localhost' ||
+    !host.includes('.') ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host === '0.0.0.0' ||
+    host === '::1'
+  ) {
+    return true
+  }
   if (host.startsWith('127.') || host.startsWith('10.') || host.startsWith('192.168.')) {
     return true
   }
@@ -64,13 +73,13 @@ export function isPrivateOrLocalHost(hostname: string): boolean {
 }
 
 function isExplicitScheme(input: string): boolean {
-  // Distinguish schemes like "https:", "javascript:", "file:" from "localhost:3000" or "example.com:8080"
+  // Distinguish schemes like "https:", "javascript:", "file:" from "localhost:3000", "example.com:8080", or "devbox:3000"
   const match = /^([a-zA-Z][a-zA-Z\d+\-.]*):(.*)$/.exec(input)
   if (!match) return false
   const prefix = match[1].toLowerCase()
   const rest = match[2]
   if (prefix === 'http' || prefix === 'https') return true
-  if (/^\d{1,5}(\/|$)/.test(rest) && (prefix === 'localhost' || prefix.includes('.'))) {
+  if (/^\d{1,5}(\/|$)/.test(rest) && /^[a-z0-9.-]+$/i.test(prefix)) {
     return false
   }
   return true
@@ -103,6 +112,7 @@ export function normalizeAddressInput(rawInput: string, httpsFirst = true): stri
   const looksLikeHost =
     !trimmed.includes(' ') &&
     (trimmed === 'localhost' ||
+      /^[a-z0-9.-]+:\d{1,5}(\/|$)/i.test(trimmed) ||
       /^localhost[:/]/.test(trimmed) ||
       /^\[[0-9a-fA-F:]+\](:\d+)?(\/|$)/.test(trimmed) ||
       /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/|$)/.test(trimmed) ||

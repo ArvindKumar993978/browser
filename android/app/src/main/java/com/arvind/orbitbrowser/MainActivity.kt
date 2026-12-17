@@ -642,11 +642,12 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             allowFileAccess = false
             allowContentAccess = false
+            userAgentString = userAgentString.replace("; wv)", ")")
         }
 
-        if (tab.isPrivate) {
-            CookieManager.getInstance().setAcceptCookie(true)
-        }
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cm.setAcceptThirdPartyCookies(wv, !tab.isPrivate)
 
         wv.setOnTouchListener { _, _ ->
             if (splitPair != null && activeTabId != tab.id && (splitPair?.first == tab.id || splitPair?.second == tab.id)) {
@@ -926,8 +927,13 @@ class MainActivity : AppCompatActivity() {
                 val popupWeb = WebView(this@MainActivity).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = !tab.isPrivate
+                    settings.databaseEnabled = !tab.isPrivate
+                    settings.setSupportMultipleWindows(true)
+                    settings.javaScriptCanOpenWindowsAutomatically = true
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     settings.allowFileAccess = false
+                    settings.userAgentString = settings.userAgentString.replace("; wv)", ")")
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, !tab.isPrivate)
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
                             val u = req?.url?.toString() ?: return true

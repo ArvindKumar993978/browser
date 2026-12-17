@@ -1276,7 +1276,7 @@ export class TabManager {
       const isOAuthOrPopup =
         disposition === 'new-window' ||
         /\b(width|height)=/i.test(features) ||
-        /accounts\.google\.com|github\.com\/login\/oauth|login\.microsoftonline\.com|appleid\.apple\.com|facebook\.com\/.*\/dialog\/oauth/i.test(
+        /accounts\.google\.com|github\.com\/login\/oauth|login\.microsoftonline\.com|appleid\.apple\.com|facebook\.com\/.*\/dialog\/oauth|auth0\.|auth\.openai\.com|challenges\.cloudflare\.com/i.test(
           url
         )
 

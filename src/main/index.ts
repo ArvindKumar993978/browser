@@ -152,6 +152,13 @@ function createBrowserWindow(isPrivate = false): TabManager {
   const partition = isPrivate ? `private-${randomUUID()}` : 'persist:web-default'
   const webSession = session.fromPartition(partition)
 
+  // Present as standard Chromium rather than Electron/custom browser so AI & Cloudflare sites allow access
+  const rawUa = webSession.getUserAgent()
+  const cleanUa = rawUa.replace(/\s*Electron\/\S+/gi, '').replace(/\s*orbit-browser\/\S+/gi, '')
+  if (cleanUa !== rawUa) {
+    webSession.setUserAgent(cleanUa)
+  }
+
   const devIconPath = join(__dirname, '../../build/icon.png')
   const win = new BaseWindow({
     width: 1280,
@@ -604,10 +611,10 @@ if (!gotSingleInstanceLock) {
     storage = new BrowserStorage()
     adblocker = new AdBlockerService()
     updater = new UpdaterService((state) => broadcastUpdateState(state))
-    // Wait briefly so cached or fast-downloaded Ghostery full rules protect the initial tabs
+    // Load cached Ghostery rules quickly without delaying window startup for 3 seconds
     await Promise.race([
       adblocker.initialize(),
-      new Promise<void>((resolve) => setTimeout(resolve, 3000))
+      new Promise<void>((resolve) => setTimeout(resolve, 350))
     ])
 
     registerIpcHandlers()

@@ -50,6 +50,39 @@ const EXTRA_AD_HOSTS = [
   'bat.bing.com'
 ]
 
+const ESSENTIAL_WEB_HOSTS = [
+  'chatgpt.com',
+  'openai.com',
+  'oaiusercontent.com',
+  'oaistatic.com',
+  'claude.ai',
+  'anthropic.com',
+  'gemini.google.com',
+  'aistudio.google.com',
+  'perplexity.ai',
+  'deepseek.com',
+  'grok.com',
+  'x.ai',
+  'poe.com',
+  'huggingface.co',
+  'challenges.cloudflare.com',
+  'hcaptcha.com',
+  'recaptcha.net',
+  'accounts.google.com',
+  'apis.google.com',
+  'gstatic.com',
+  'loca.lt',
+  'ngrok-free.app',
+  'ngrok.io',
+  'trycloudflare.com'
+]
+
+function isEssentialHost(hostname: string): boolean {
+  if (!hostname) return false
+  const h = hostname.toLowerCase()
+  return ESSENTIAL_WEB_HOSTS.some((entry) => h === entry || h.endsWith(`.${entry}`))
+}
+
 const EXTRA_AD_PATHS = [
   '/pagead/',
   '/api/stats/ads',
@@ -118,7 +151,7 @@ const YOUTUBE_AD_GUARD_JS = `(() => {
       const res = await origFetch.apply(this, args);
       try {
         const reqUrl = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
-        if (reqUrl.includes('/youtubei/v1/player') || reqUrl.includes('/youtubei/v1/next')) {
+        if (reqUrl.includes('/youtubei/v1/player')) {
           const clone = res.clone();
           const data = await clone.json();
           stripAds(data);
@@ -133,33 +166,37 @@ const YOUTUBE_AD_GUARD_JS = `(() => {
     };
   }
 
+  let mutedForAd = false;
   const tick = () => {
     const player = document.querySelector('.html5-video-player');
+    const video = player ? player.querySelector('video') : null;
     if (player && player.classList.contains('ad-showing')) {
-      const video = player.querySelector('video');
       if (video) {
-        video.muted = true;
-        if (Number.isFinite(video.duration) && video.duration > 0.2) {
+        if (!video.muted) {
+          mutedForAd = true;
+          video.muted = true;
+        }
+        if (Number.isFinite(video.duration) && video.duration > 0.2 && video.currentTime < video.duration - 0.15) {
           video.currentTime = video.duration;
         }
       }
       const skipBtn = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern');
       if (skipBtn instanceof HTMLElement) skipBtn.click();
+    } else if (mutedForAd && video) {
+      video.muted = false;
+      mutedForAd = false;
+      if (video.paused) {
+        void video.play().catch(() => {});
+      }
     }
     document.querySelectorAll(
       'ytd-ad-slot-renderer, ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytd-promoted-sparkles-web-renderer, #masthead-ad'
     ).forEach((el) => {
       if (el instanceof HTMLElement) el.style.setProperty('display', 'none', 'important');
     });
-    // Hide Shorts sponsored reels
-    document.querySelectorAll('ytd-reel-video-renderer').forEach((reel) => {
-      if (reel.querySelector('ad-badge-view-model, ytd-ad-slot-renderer')) {
-        reel.style.setProperty('display', 'none', 'important');
-      }
-    });
   };
 
-  setInterval(tick, 300);
+  setInterval(tick, 450);
   tick();
 })();`
 
@@ -167,10 +204,14 @@ const GENERIC_MUTATION_GUARD_JS = `(() => {
   if (window.__orbitDomAdObserver) return;
   window.__orbitDomAdObserver = true;
   const selector = 'ins.adsbygoogle, [id^="google_ads_iframe"], [id^="div-gpt-ad"], shreddit-ad-post, [data-testid="placementTracking"], [class*="taboola"], [id*="taboola"], [class*="outbrain"], [id*="outbrain"], [class*="mgid"], [id*="mgid"]';
+  const skipOverlayCheck = /(^|\\.)(youtube\\.com|google\\.com|chatgpt\\.com|claude\\.ai|gemini\\.google\\.com|perplexity\\.ai|deepseek\\.com|github\\.com)$/i.test(location.hostname);
+  let pendingTimer = null;
   const sweep = () => {
+    pendingTimer = null;
     document.querySelectorAll(selector).forEach((el) => {
       if (el instanceof HTMLElement) el.style.setProperty('display', 'none', 'important');
     });
+    if (skipOverlayCheck) return;
     // Neutralize invisible full-viewport click-hijack anchor traps
     document.querySelectorAll('a[target="_blank"]').forEach((a) => {
       if (!(a instanceof HTMLElement)) return;
@@ -183,7 +224,11 @@ const GENERIC_MUTATION_GUARD_JS = `(() => {
       }
     });
   };
-  const mo = new MutationObserver(() => sweep());
+  const scheduleSweep = () => {
+    if (pendingTimer !== null) return;
+    pendingTimer = setTimeout(sweep, 400);
+  };
+  const mo = new MutationObserver(scheduleSweep);
   if (document.documentElement) {
     mo.observe(document.documentElement, { childList: true, subtree: true });
   }
@@ -245,13 +290,17 @@ export class AdBlockerService {
     storage: BrowserStorage
   ): boolean {
     if (!storage.getSettings().adBlockGlobal) return false
+    const targetHost = extractHostname(targetUrl)
+    if (isPrivateOrLocalHost(targetHost) || isEssentialHost(targetHost)) return false
+
     const sourceHost = extractHostname(sourceUrl)
-    if (sourceHost && storage.isAdblockDisabledForHost(sourceHost)) return false
+    if (sourceHost && (storage.isAdblockDisabledForHost(sourceHost) || isPrivateOrLocalHost(sourceHost))) {
+      return false
+    }
 
     if (this.matchesExtraRules(targetUrl, sourceHost)) return true
     if (!this.blocker) return false
 
-    const targetHost = extractHostname(targetUrl)
     if (sourceHost && targetHost && (targetHost === sourceHost || targetHost.endsWith(`.${sourceHost}`))) {
       return false
     }
@@ -332,14 +381,19 @@ export class AdBlockerService {
         }
       }
 
-      // 2. Ad & Tracker Blocking (including mainFrame $document/$popup matches + subresources)
+      // 2. Ad & Tracker Blocking (never interfere with localhost/LAN dev servers or essential AI/auth flows)
       if (settings.adBlockGlobal) {
+        const reqHost = extractHostname(details.url)
+        if (isPrivateOrLocalHost(reqHost) || isEssentialHost(reqHost)) {
+          callback({})
+          return
+        }
         const tabInfo = details.webContentsId
           ? getTabInfoByWebContentsId(details.webContentsId)
           : null
         const pageHost = tabInfo?.host || extractHostname(details.referrer || '')
 
-        if (!pageHost || !storage.isAdblockDisabledForHost(pageHost)) {
+        if (!pageHost || (!storage.isAdblockDisabledForHost(pageHost) && !isPrivateOrLocalHost(pageHost))) {
           if (this.matchesExtraRules(details.url, pageHost)) {
             if (details.webContentsId) onRequestBlocked(details.webContentsId)
             callback({ cancel: true })
@@ -389,7 +443,12 @@ export class AdBlockerService {
           ? getTabInfoByWebContentsId(details.webContentsId)
           : null
         const pageHost = tabInfo?.host || extractHostname(details.url)
-        if (!pageHost || !storage.isAdblockDisabledForHost(pageHost)) {
+        if (
+          pageHost &&
+          !isPrivateOrLocalHost(pageHost) &&
+          !isEssentialHost(pageHost) &&
+          !storage.isAdblockDisabledForHost(pageHost)
+        ) {
           const rawCSP = this.blocker.getCSPDirectives(fromElectronDetails(details))
           if (rawCSP) {
             const responseHeaders = { ...(details.responseHeaders || {}) }

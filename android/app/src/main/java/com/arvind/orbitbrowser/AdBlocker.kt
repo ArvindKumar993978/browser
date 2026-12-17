@@ -129,13 +129,52 @@ class AdBlocker {
         return hostname.isNotBlank() && downgradedHttpHosts.contains(hostname.lowercase())
     }
 
+    private val essentialHosts = listOf(
+        "chatgpt.com",
+        "openai.com",
+        "oaiusercontent.com",
+        "oaistatic.com",
+        "claude.ai",
+        "anthropic.com",
+        "gemini.google.com",
+        "aistudio.google.com",
+        "perplexity.ai",
+        "deepseek.com",
+        "grok.com",
+        "x.ai",
+        "poe.com",
+        "huggingface.co",
+        "challenges.cloudflare.com",
+        "hcaptcha.com",
+        "recaptcha.net",
+        "accounts.google.com",
+        "apis.google.com",
+        "gstatic.com",
+        "loca.lt",
+        "ngrok-free.app",
+        "ngrok.io",
+        "trycloudflare.com"
+    )
+
+    private fun isEssentialHost(hostname: String): Boolean {
+        if (hostname.isEmpty()) return false
+        return essentialHosts.any { hostname == it || hostname.endsWith(".$it") }
+    }
+
     fun shouldBlockRequest(requestUrl: String, pageHost: String): Boolean {
+        val reqHost = UrlUtils.extractHostname(requestUrl)
+        if (reqHost.isNotEmpty() && (UrlUtils.isPrivateOrLocalHost(reqHost) || isEssentialHost(reqHost))) {
+            return false
+        }
+        if (pageHost.isNotEmpty() && UrlUtils.isPrivateOrLocalHost(pageHost)) {
+            return false
+        }
+
         val lowerUrl = requestUrl.lowercase()
         for (pattern in adPathPatterns) {
             if (lowerUrl.contains(pattern)) return true
         }
 
-        val reqHost = UrlUtils.extractHostname(requestUrl)
         if (reqHost.isEmpty()) return false
         if (pageHost.isNotEmpty() && (reqHost == pageHost || reqHost.endsWith(".$pageHost"))) {
             return false
@@ -178,7 +217,7 @@ class AdBlocker {
                   const res = await origFetch.apply(this, args);
                   try {
                     const u = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
-                    if (u.includes('/youtubei/v1/player') || u.includes('/youtubei/v1/next')) {
+                    if (u.includes('/youtubei/v1/player')) {
                       const data = await res.clone().json();
                       stripAds(data);
                       return new Response(JSON.stringify(data), { status: res.status, statusText: res.statusText, headers: res.headers });
@@ -187,22 +226,34 @@ class AdBlocker {
                   return res;
                 };
               }
+              let mutedForAd = false;
               const tick = () => {
                 const player = document.querySelector('.html5-video-player');
+                const v = player ? player.querySelector('video') : null;
                 if (player && player.classList.contains('ad-showing')) {
-                  const v = player.querySelector('video');
                   if (v) {
-                    v.muted = true;
-                    if (Number.isFinite(v.duration) && v.duration > 0.2) v.currentTime = v.duration;
+                    if (!v.muted) {
+                      mutedForAd = true;
+                      v.muted = true;
+                    }
+                    if (Number.isFinite(v.duration) && v.duration > 0.2 && v.currentTime < v.duration - 0.15) {
+                      v.currentTime = v.duration;
+                    }
                   }
                   const skip = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern');
                   if (skip) skip.click();
+                } else if (mutedForAd && v) {
+                  v.muted = false;
+                  mutedForAd = false;
+                  if (v.paused) {
+                    try { v.play().catch(() => {}); } catch (e) {}
+                  }
                 }
                 document.querySelectorAll('ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytd-ad-slot-renderer, ytd-promoted-sparkles-web-renderer, #masthead-ad').forEach(el => {
                   el.style.setProperty('display', 'none', 'important');
                 });
               };
-              setInterval(tick, 300);
+              setInterval(tick, 450);
               tick();
             }
             """.trimIndent()
@@ -219,8 +270,12 @@ class AdBlocker {
               if (!window.__orbitDomAdObserver) {
                 window.__orbitDomAdObserver = true;
                 const sel = 'ins.adsbygoogle, [id^="google_ads_iframe"], [id^="div-gpt-ad"], [class*="taboola"], [id*="taboola"], [class*="outbrain"], [id*="outbrain"], [class*="mgid"], [id*="mgid"], shreddit-ad-post, [data-testid="placementTracking"]';
+                const skipOverlayCheck = /(^|\.)(youtube\.com|google\.com|chatgpt\.com|claude\.ai|gemini\.google\.com|perplexity\.ai|deepseek\.com|github\.com)$/i.test(location.hostname);
+                let timer = null;
                 const sweep = () => {
+                  timer = null;
                   document.querySelectorAll(sel).forEach(el => el.style.setProperty('display', 'none', 'important'));
+                  if (skipOverlayCheck) return;
                   document.querySelectorAll('a[target="_blank"]').forEach(a => {
                     const r = a.getBoundingClientRect();
                     if (r.width > window.innerWidth * 0.85 && r.height > window.innerHeight * 0.85) {
@@ -229,8 +284,12 @@ class AdBlocker {
                     }
                   });
                 };
+                const scheduleSweep = () => {
+                  if (timer !== null) return;
+                  timer = setTimeout(sweep, 400);
+                };
                 if (document.documentElement) {
-                  new MutationObserver(sweep).observe(document.documentElement, { childList: true, subtree: true });
+                  new MutationObserver(scheduleSweep).observe(document.documentElement, { childList: true, subtree: true });
                 }
                 sweep();
               }
