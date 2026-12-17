@@ -40,7 +40,7 @@ object UrlUtils {
         }
     }
 
-    fun isPrivateOrLocalHost(hostname: string): Boolean {
+    fun isPrivateOrLocalHost(hostname: String): Boolean {
         val host = hostname.lowercase().removePrefix("[").removeSuffix("]")
         if (host.isEmpty()) return false
         if (
