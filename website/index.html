@@ -3,478 +3,1199 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Orbit Browser — Fast, Private, 8 GB RAM Friendly Desktop Browser</title>
+  <title>Orbit Browser — Fast, Ad-Free, Low-RAM Browser for Windows, Android &amp; Linux</title>
   <meta
     name="description"
-    content="Orbit Browser is a lightweight, privacy-focused multi-tab Windows browser with Vertical Tabs, Workspaces, Split View, built-in Ad & Tracker Shield, Reader Mode, and Tab Sleeping."
+    content="Download Orbit Browser for Windows, Android, and Linux. Built-in YouTube & web ad shield, Android background audio, 8 GB RAM tab sleeping, Split View, and zero telemetry."
   />
+  <meta property="og:title" content="Orbit Browser — Faster Browsing Without Ads or Bloat" />
+  <meta
+    property="og:description"
+    content="Free, privacy-first browser for Windows, Android, and Linux with built-in ad blocking, Split View, Reader Mode, and background media playback."
+  />
+  <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="./assets/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
   <style>
     :root {
-      --bg: #0b0f17;
-      --surface: #131926;
-      --surface-2: #1a2234;
-      --border: #253047;
+      --canvas: #0c0e13;
+      --surface: #141923;
+      --surface-2: #1a202c;
+      --border: #232a3a;
+      --border-hover: #364156;
       --text: #f1f5f9;
       --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-dark: #0284c7;
-      --green: #34d399;
-      --purple: #a78bfa;
+      --sky: #38bdf8;
+      --sky-hover: #7dd3fc;
+      --sky-ink: #041d29;
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.12);
+      --amber: #f59e0b;
+      --font-head: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
+
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-      background: radial-gradient(circle at 50% -10%, rgba(56, 189, 248, 0.16), transparent 45%), var(--bg);
+      background: var(--canvas);
       color: var(--text);
+      font-family: var(--font-body);
       line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
-    .container { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+    button { font-family: inherit; cursor: pointer; }
+    code, kbd { font-family: var(--font-mono); }
 
-    /* Nav */
-    nav {
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Sticky Navbar */
+    .site-header {
       position: sticky;
       top: 0;
-      z-index: 20;
-      backdrop-filter: blur(12px);
-      background: rgba(11, 15, 23, 0.8);
-      border-bottom: 1px solid rgba(37, 48, 71, 0.7);
+      z-index: 40;
+      background: rgba(12, 14, 19, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
     }
-    .nav-inner {
+    .nav-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 64px;
+      gap: 16px;
+      height: 66px;
     }
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 10px;
+      font-family: var(--font-head);
       font-weight: 700;
       font-size: 1.08rem;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
     }
-    .brand img { width: 30px; height: 30px; border-radius: 50%; }
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 22px;
+      gap: 24px;
       font-size: 0.9rem;
       color: var(--muted);
     }
     .nav-links a:hover { color: var(--text); }
-    .nav-cta {
-      padding: 8px 16px;
-      border-radius: 999px;
-      background: var(--accent-dark);
-      color: #fff !important;
-      font-weight: 600;
-      font-size: 0.85rem;
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    .nav-cta:hover { background: #0369a1; }
-
-    /* Hero */
-    .hero {
-      text-align: center;
-      padding: 72px 0 46px;
-    }
-    .pill {
+    .btn {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 5px 14px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      color: #7dd3fc;
-      font-size: 0.82rem;
-      font-weight: 600;
-    }
-    h1 {
-      font-size: clamp(2.1rem, 4.8vw, 3.5rem);
-      line-height: 1.12;
-      margin: 20px auto 16px;
-      max-width: 780px;
-      letter-spacing: -0.03em;
-    }
-    .hero p {
-      max-width: 650px;
-      margin: 0 auto 30px;
-      color: var(--muted);
-      font-size: 1.08rem;
-    }
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
       justify-content: center;
-      gap: 12px;
+      gap: 8px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      padding: 11px 18px;
+      border: 1px solid transparent;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
     }
     .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 14px 26px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      color: #fff;
-      font-weight: 700;
-      font-size: 1rem;
-      box-shadow: 0 12px 30px rgba(2, 132, 199, 0.32);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      background: var(--sky);
+      color: var(--sky-ink);
     }
-    .btn-primary:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 16px 36px rgba(2, 132, 199, 0.42);
-    }
+    .btn-primary:hover { background: var(--sky-hover); }
     .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--sky); }
+    .btn-sm {
+      padding: 8px 14px;
+      font-size: 0.84rem;
+    }
+
+    /* Section spacing */
+    section { padding: 68px 0; }
+    .section-divider { border-top: 1px solid var(--border); }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--sky);
+      margin-bottom: 10px;
+      display: block;
+    }
+    .eyebrow.emerald { color: var(--emerald); }
+    h1, h2, h3 {
+      font-family: var(--font-head);
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    h1 {
+      font-size: clamp(2.1rem, 4.5vw, 3.35rem);
+      line-height: 1.12;
+      max-width: 820px;
+    }
+    h2 {
+      font-size: clamp(1.6rem, 3vw, 2.35rem);
+      line-height: 1.18;
+    }
+    .lead {
+      color: var(--muted);
+      font-size: 1.08rem;
+      max-width: 680px;
+      margin: 18px 0 28px;
+    }
+
+    /* Hero */
+    .hero { padding: 64px 0 56px; }
+    .release-badge {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 14px 22px;
-      border-radius: 12px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      color: #6ee7b7;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      margin-bottom: 20px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      display: inline-block;
+    }
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .hero-subnote {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-bottom: 36px;
+    }
+    .hero-subnote strong { color: var(--text); font-weight: 600; }
+
+    /* Realistic Interactive Browser Preview */
+    .browser-frame {
       background: var(--surface);
       border: 1px solid var(--border);
-      color: var(--text);
-      font-weight: 600;
-      font-size: 0.95rem;
-    }
-    .btn-secondary:hover { background: var(--surface-2); }
-    .meta-line {
-      margin-top: 14px;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
-
-    /* Browser Mockup */
-    .mockup-wrap {
-      margin: 42px auto 10px;
-      max-width: 960px;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      background: #0f1117;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+      border-radius: 12px;
       overflow: hidden;
-      text-align: left;
     }
-    .mock-top {
+    .browser-chrome {
+      background: var(--canvas);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .chrome-left {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 10px 14px 0;
-      background: #0f1117;
-      border-bottom: 1px solid #1e293b;
-      font-size: 0.78rem;
+      gap: 12px;
+      flex-wrap: wrap;
     }
-    .ws-pills { display: flex; gap: 6px; padding-bottom: 8px; }
-    .ws-pill {
-      padding: 3px 9px;
-      border-radius: 6px;
-      background: #1e293b;
-      color: #cbd5e1;
-      font-size: 0.72rem;
-      font-weight: 600;
+    .win-dots {
+      display: flex;
+      gap: 6px;
     }
-    .ws-pill.active { background: #334155; color: #fff; }
-    .mock-tabs { display: flex; gap: 4px; flex: 1; overflow: hidden; }
-    .mock-tab {
-      padding: 6px 14px;
-      border-radius: 8px 8px 0 0;
-      color: #94a3b8;
+    .win-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .ws-switcher {
+      display: inline-flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .ws-btn {
       background: transparent;
-      white-space: nowrap;
+      border: 0;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 5px 10px;
+      border-radius: 6px;
     }
-    .mock-tab.active {
-      background: #1a1e29;
-      color: #f8fafc;
-      border-top: 1px solid #334155;
-      border-left: 1px solid #334155;
-      border-right: 1px solid #334155;
+    .ws-btn.active {
+      background: var(--surface-2);
+      color: var(--sky);
     }
-    .mock-bar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      background: #1a1e29;
-      border-bottom: 1px solid #1e293b;
-    }
-    .mock-url {
+    .omnibox {
       flex: 1;
+      min-width: 220px;
+      max-width: 560px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
       padding: 6px 12px;
-      border-radius: 999px;
-      background: #0f1117;
-      border: 1px solid #334155;
-      font-size: 0.8rem;
-      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
     }
-    .shield-badge {
+    .shield-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.16);
-      color: #7dd3fc;
+      border-radius: 5px;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      color: #6ee7b7;
       font-size: 0.72rem;
-      font-weight: 600;
+      white-space: nowrap;
     }
-    .mock-body {
+    .ram-pill {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .split-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 4px;
-      background: #0f1117;
-      padding: 4px;
-      min-height: 220px;
     }
-    .mock-pane {
-      background: #131823;
-      border-radius: 8px;
-      padding: 20px;
-      border: 1px solid #1e293b;
+    .split-pane {
+      padding: 26px;
+      min-height: 270px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
-    .mock-pane h4 { margin: 0 0 8px; font-size: 0.95rem; color: #38bdf8; }
-    .mock-pane p { margin: 0; font-size: 0.84rem; color: #94a3b8; }
-
-    /* Sections */
-    section { padding: 56px 0; }
-    .section-title {
-      text-align: center;
-      font-size: 1.85rem;
-      margin: 0 0 10px;
-      letter-spacing: -0.02em;
+    .split-pane + .split-pane {
+      background: var(--canvas);
+      border-left: 1px solid var(--border);
     }
-    .section-sub {
-      text-align: center;
+    .pane-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
       color: var(--muted);
-      max-width: 600px;
-      margin: 0 auto 34px;
+      margin-bottom: 18px;
     }
-    .grid {
+    .pane-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 14px;
+      margin-top: 20px;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .fake-search {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .tile-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .mini-tile {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .mini-tile strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text);
+    }
+    .mini-tile span {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    /* Cards & Grids */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
+      border-radius: 12px;
+      padding: 24px;
+      transition: border-color 0.15s ease;
     }
-    .card h3 { margin: 0 0 8px; font-size: 1.02rem; color: #f8fafc; }
-    .card p { margin: 0; font-size: 0.88rem; color: var(--muted); }
-
-    /* Install box */
-    .install-box {
-      background: var(--surface);
+    .card:hover { border-color: var(--border-hover); }
+    .card-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: var(--canvas);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 26px;
-      display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 24px;
-      align-items: center;
-    }
-    .hash-box {
       display: flex;
       align-items: center;
-      gap: 8px;
-      background: #0b0f17;
+      justify-content: center;
+      color: var(--sky);
+      margin-bottom: 16px;
+    }
+    .card-icon.green { color: var(--emerald); }
+    .card h3 {
+      font-size: 1.08rem;
+      margin-bottom: 8px;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    /* Comparison Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 14px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    tr:last-child td { border-bottom: 0; }
+    th {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: var(--canvas);
+    }
+    .good { color: #6ee7b7; font-weight: 600; }
+    .plain { color: var(--muted); }
+
+    /* Download & Install Center */
+    .dl-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .os-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .os-tab {
+      background: var(--surface);
+      color: var(--muted);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 8px 12px;
-      font-family: Consolas, monospace;
+      padding: 9px 18px;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .os-tab.active {
+      background: var(--sky);
+      color: var(--sky-ink);
+      border-color: var(--sky);
+    }
+    .dl-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+    }
+    .dl-grid {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 32px;
+      align-items: start;
+    }
+    .dl-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin: 14px 0 20px;
+    }
+    .dl-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .steps-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 13px 15px;
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--sky);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+    .step-item code {
+      color: var(--sky);
+      font-size: 0.82rem;
+    }
+    .checksum-box {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .checksum-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
       font-size: 0.76rem;
-      color: #cbd5e1;
-      overflow-x: auto;
-      margin-top: 10px;
+      color: var(--muted);
     }
     .copy-btn {
-      padding: 5px 10px;
-      border-radius: 6px;
+      background: transparent;
+      border: 0;
+      color: var(--sky);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      padding: 4px 6px;
+    }
+    .checksum-well {
+      background: var(--canvas);
       border: 1px solid var(--border);
-      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      overflow-x: auto;
+      word-break: break-all;
       color: var(--text);
-      font-size: 0.75rem;
-      cursor: pointer;
+    }
+
+    /* Shortcuts */
+    .shortcuts-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+    .shortcut-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+    kbd {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      color: var(--sky);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 0.74rem;
       white-space: nowrap;
     }
-    .copy-btn:hover { background: #26334d; }
 
+    /* Changelog + Story */
+    .story-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+    .release-item {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .release-item:last-child { border-bottom: 0; padding-bottom: 0; }
+    .release-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      margin-bottom: 4px;
+    }
+
+    /* Privacy & FAQ */
+    .privacy-faq-grid {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 40px;
+      align-items: start;
+    }
+    .promise-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .promise-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.92rem;
+    }
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    details.faq-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    details.faq-item summary {
+      padding: 16px 20px;
+      font-weight: 600;
+      font-size: 0.96rem;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    details.faq-item summary::-webkit-details-marker { display: none; }
+    .faq-plus { transition: transform 0.15s ease; display: inline-block; }
+    details.faq-item[open] summary .faq-plus { transform: rotate(45deg); color: var(--sky); }
+    details.faq-item .faq-ans {
+      padding: 0 20px 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    /* Footer */
     footer {
       border-top: 1px solid var(--border);
-      padding: 28px 0 40px;
+      padding: 32px 0;
       color: var(--muted);
       font-size: 0.86rem;
     }
     .footer-inner {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
       gap: 16px;
     }
-    .footer-links { display: flex; gap: 20px; }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
     .footer-links a:hover { color: var(--text); }
 
-    @media (max-width: 760px) {
-      .nav-links a:not(.nav-cta) { display: none; }
-      .mock-body, .install-box { grid-template-columns: 1fr; }
+    @media (max-width: 960px) {
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+      .shortcuts-grid { grid-template-columns: repeat(2, 1fr); }
+      .dl-grid, .privacy-faq-grid, .story-grid, .split-grid { grid-template-columns: 1fr; }
+      .split-pane + .split-pane { border-left: 0; border-top: 1px solid var(--border); }
+    }
+    @media (max-width: 680px) {
+      .nav-links { display: none; }
+      .grid-3, .grid-2, .shortcuts-grid, .tile-row { grid-template-columns: 1fr; }
+      section { padding: 48px 0; }
+      .hero { padding: 44px 0 40px; }
+      th, td { padding: 10px 12px; font-size: 0.82rem; }
     }
   </style>
 </head>
 <body>
-  <nav>
-    <div class="container nav-inner">
-      <a class="brand" href="./index.html">
-        <img src="./assets/icon.png" alt="Orbit Browser Icon" />
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="#">
+        <img src="./assets/icon.png" alt="Orbit Browser icon" />
         <span>Orbit Browser</span>
       </a>
-      <div class="nav-links">
+      <nav class="nav-links" aria-label="Primary">
         <a href="#features">Features</a>
-        <a href="#install">Verify &amp; Install</a>
-        <a href="./privacy.html">Privacy Policy</a>
-        <a href="./security.html">Security</a>
-        <a class="nav-cta" id="nav-download" href="https://github.com/ArvindKumar993978/browser/releases/download/v0.1.13/Orbit-Browser-Setup-0.1.13.exe">
+        <a href="#compare">Why Orbit</a>
+        <a href="#download">Download</a>
+        <a href="#guides">Install Guide</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="share-btn" type="button" class="btn btn-secondary btn-sm" onclick="shareSite()">
+          Share
+        </button>
+        <a id="nav-download" class="btn btn-primary btn-sm" href="#download">
           Download v0.1.13
         </a>
       </div>
     </div>
-  </nav>
+  </header>
 
   <main class="container">
+    <!-- Hero -->
     <section class="hero">
-      <span class="pill" id="version-pill">Windows · Linux · Android (.apk) · Version 0.1.13 · Zero Telemetry</span>
-      <h1>A Fast, Private Browser Built for Everyday Speed &amp; Focus</h1>
-      <p>
-        Orbit Browser combines Chromium's web compatibility with Workspaces, Vertical Tabs, Split View,
-        built-in ad-blocking, Zero-XSS Reader Mode, and Tab Sleeping—available for both PC and Android.
+      <div class="release-badge">
+        <span class="dot"></span>
+        <span id="version-pill">v0.1.13 • Windows, Android &amp; Linux • Free Forever</span>
+      </div>
+
+      <h1>Browse faster without ads, tracker bloat, or 8 GB RAM freezes.</h1>
+      <p class="lead">
+        Orbit Browser is a lightweight, privacy-first browser built for everyday speed on laptops and
+        phones. Watch YouTube without pre-roll ads, keep songs playing when minimized on Android,
+        work side-by-side in Split View, and browse with zero telemetry or sign-in prompts.
       </p>
-      <div class="hero-actions">
+
+      <div class="hero-cta-row">
         <a
-          id="hero-download"
-          class="btn-primary"
+          id="hero-windows"
+          class="btn btn-primary"
           href="https://github.com/ArvindKumar993978/browser/releases/download/v0.1.13/Orbit-Browser-Setup-0.1.13.exe"
+          onclick="selectOS('windows')"
         >
-          Download for Windows (.exe)
+          Windows (.exe)
         </a>
         <a
           id="hero-android"
-          class="btn-primary"
-          style="background: linear-gradient(135deg, #059669, #0d9488); box-shadow: 0 12px 30px rgba(5, 150, 105, 0.28);"
+          class="btn btn-secondary"
           href="https://github.com/ArvindKumar993978/browser/releases/download/v0.1.13/Orbit-Browser-Android-v0.1.13.apk"
+          onclick="selectOS('android')"
         >
-          Download for Android (.apk)
+          Android (.apk)
         </a>
         <a
           id="hero-linux"
-          class="btn-primary"
-          style="background: linear-gradient(135deg, #ea580c, #d97706); box-shadow: 0 12px 30px rgba(234, 88, 12, 0.26);"
+          class="btn btn-secondary"
           href="https://github.com/ArvindKumar993978/browser/releases/download/v0.1.13/Orbit-Browser-Linux-0.1.13-x86_64.AppImage"
+          onclick="selectOS('linux')"
         >
-          Download for Linux (.AppImage)
+          Linux (.AppImage / .deb)
         </a>
-        <a
-          class="btn-secondary"
-          href="https://github.com/ArvindKumar993978/browser/releases/latest"
-          target="_blank"
-          rel="noopener"
-        >
-          All Releases
-        </a>
-      </div>
-      <div class="meta-line" id="file-meta">
-        Windows (.exe) · Linux (.AppImage / .deb) · Android (.apk) · Zero Telemetry
+        <a class="btn btn-secondary" href="#guides">See 3-step install guide &rarr;</a>
       </div>
 
-      <div class="mockup-wrap" aria-label="Orbit Browser Interface Preview">
-        <div class="mock-top">
-          <div class="ws-pills">
-            <span class="ws-pill active">Personal</span>
-            <span class="ws-pill">Work</span>
-            <span class="ws-pill">Research</span>
+      <div class="hero-subnote" id="file-meta">
+        <strong>100% Free</strong> • Works offline-first on device • No Google/Microsoft account required • Direct download (no GitHub knowledge needed)
+      </div>
+
+      <!-- Interactive Browser Preview -->
+      <div class="browser-frame" aria-label="Interactive Orbit Browser Workspace Preview">
+        <div class="browser-chrome">
+          <div class="chrome-left">
+            <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="ws-switcher" role="tablist" aria-label="Workspace switcher demo">
+              <button type="button" class="ws-btn active" onclick="switchPreview('Personal', this)">Personal</button>
+              <button type="button" class="ws-btn" onclick="switchPreview('Work', this)">Work</button>
+              <button type="button" class="ws-btn" onclick="switchPreview('Research', this)">Research</button>
+            </div>
           </div>
-          <div class="mock-tabs">
-            <div class="mock-tab active">YouTube — Split Left</div>
-            <div class="mock-tab">Google Docs — Split Right</div>
-            <div class="mock-tab">DuckDuckGo (Sleeping)</div>
+
+          <div class="omnibox">
+            <span id="preview-url" style="color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              orbit://home — Orbit Search
+            </span>
+            <span class="shield-tag" id="preview-blocked">Shield: 14 blocked</span>
+          </div>
+
+          <div class="ram-pill">
+            <span id="preview-ram">Split View Ready</span>
           </div>
         </div>
-        <div class="mock-bar">
-          <div class="mock-url">
-            <span>🔒 https://www.youtube.com/watch?v=...</span>
-            <span class="shield-badge">🛡 14 Blocked</span>
+
+        <div class="split-grid">
+          <div class="split-pane">
+            <div>
+              <div class="pane-meta">
+                <span id="pane1-ws">WORKSPACE: PERSONAL</span>
+                <span id="pane1-badge">Orbit Search</span>
+              </div>
+              <div class="fake-search">
+                <span id="pane1-query">Search privately or enter a URL...</span>
+                <kbd>Ctrl+K</kbd>
+              </div>
+              <div class="tile-row">
+                <div class="mini-tile">
+                  <strong id="tile1-title">YouTube</strong>
+                  <span id="tile1-sub">Ad-Free Audio</span>
+                </div>
+                <div class="mini-tile">
+                  <strong id="tile2-title">ChatGPT</strong>
+                  <span id="tile2-sub">Full OAuth</span>
+                </div>
+                <div class="mini-tile">
+                  <strong id="tile3-title">localhost:3000</strong>
+                  <span id="tile3-sub">Dev Ready</span>
+                </div>
+              </div>
+            </div>
+            <div class="pane-foot">
+              <span id="pane1-foot">Zero sponsored home tiles or news clutter</span>
+              <span style="color: var(--sky);">Pane 1</span>
+            </div>
           </div>
-        </div>
-        <div class="mock-body">
-          <div class="mock-pane">
-            <h4>Split View + Smart Pane Focus</h4>
-            <p>View two live tabs side-by-side (<code>Ctrl+\</code>) or switch to Vertical Tabs anytime. Click either pane to target it from the address bar.</p>
-          </div>
-          <div class="mock-pane">
-            <h4>8 GB RAM Tab Sleeping + Shield</h4>
-            <p>Inactive silent tabs automatically sleep to free memory, while Ghostery filters ads and trackers locally with zero Orbit telemetry.</p>
+
+          <div class="split-pane">
+            <div>
+              <div class="pane-meta">
+                <span style="color: var(--sky);" id="pane2-mode">Reader Mode &amp; Split View</span>
+                <span>Pane 2</span>
+              </div>
+              <h3 id="pane2-title" style="font-size: 1.25rem; margin-bottom: 10px;">
+                Built for 8 GB RAM laptops &amp; daily Android use
+              </h3>
+              <p id="pane2-body" style="color: var(--muted); font-size: 0.9rem; margin: 0 0 16px;">
+                Idle background tabs go to sleep automatically to free memory—while keeping your playing
+                YouTube music or lecture running smoothly even when minimized.
+              </p>
+              <div
+                id="pane2-note"
+                style="padding: 10px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 0.76rem; color: #cbd5e1;"
+              >
+                <span style="color: var(--emerald);">✓</span> Ghostery filter lists &amp; YouTube ad guard active out of the box
+              </div>
+            </div>
+            <div class="pane-foot">
+              <span>Press Ctrl+\ anytime for side-by-side Split View</span>
+              <span style="color: var(--emerald);">HTTPS-First Active</span>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="features">
-      <h2 class="section-title">Everything You Need in a Real Daily Browser</h2>
-      <p class="section-sub">Engineered with strict process isolation, built-in SQLite persistence, and zero bloat.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>Workspaces &amp; Vertical Tabs</h3>
-          <p>Separate Personal, Work, and Research tabs cleanly. Drag to reorder tabs in top bar or vertical sidebar mode.</p>
-        </div>
-        <div class="card">
-          <h3>Side-by-Side Split View</h3>
-          <p>Open any two tabs side-by-side with <code>Ctrl+\</code>, swap panes with one click, or right-click any link to open in Split View.</p>
-        </div>
-        <div class="card">
-          <h3>Ad &amp; Tracker Shield</h3>
-          <p>Powered by Ghostery's filter engine cached locally, with a live per-tab blocked counter and one-click per-site allowlist.</p>
-        </div>
-        <div class="card">
-          <h3>Zero-XSS Reader Mode</h3>
-          <p>Press <code>Ctrl+Alt+R</code> for distraction-free reading with Dark, Sepia, and Light themes—rendered safely from plain-text blocks.</p>
-        </div>
-        <div class="card">
-          <h3>8 GB RAM Tab Sleeping</h3>
-          <p>Automatically suspends idle background tabs (without interrupting playing audio) and wakes them seamlessly on click.</p>
-        </div>
-        <div class="card">
-          <h3>Command Palette &amp; Private Mode</h3>
-          <p>Jump across tabs and commands with <code>Ctrl+K</code>, or open isolated in-memory Private Windows with <code>Ctrl+Shift+N</code>.</p>
-        </div>
-      </div>
-    </section>
+    <!-- What Orbit Fixes -->
+    <section class="section-divider" id="features">
+      <span class="eyebrow">WHAT ORBIT FIXES FOR YOU</span>
+      <h2>Practical upgrades you actually feel every day</h2>
+      <p class="lead">
+        Instead of adding AI sidebars you never asked for or tracking everything you type, Orbit fixes
+        the everyday annoyances that slow down normal browsers.
+      </p>
 
-    <section id="install">
-      <div class="install-box">
-        <div>
-          <h2 style="margin:0 0 10px; font-size:1.45rem;">Verify &amp; Install on Windows</h2>
-          <p style="margin:0 0 10px; font-size:0.9rem; color:var(--muted);">
-            Orbit Browser uses an NSIS Windows installer with automatic updates via GitHub Releases.
-            Because v0.1.2 is an indie beta build without a paid EV code-signing certificate yet, Windows SmartScreen
-            may show <em>"Windows protected your PC"</em>—click <strong>More info</strong> &rarr; <strong>Run anyway</strong>.
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-icon green">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3>Ad-Free Web &amp; YouTube</h3>
+          <p>
+            Blocks ad networks, pop-unders, and YouTube pre-roll/banner ads from the first second you open
+            Orbit—without hunting for risky third-party extensions.
           </p>
-          <div id="sha256-label" style="font-size:0.82rem; font-weight:600; color:#cbd5e1;">SHA-256 (Orbit-Browser-Setup-0.1.2.exe)</div>
-          <div class="hash-box">
-            <span id="sha256-text">Check latest GitHub Release checksum</span>
-            <button class="copy-btn" type="button" onclick="copyHash()">Copy</button>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+          </div>
+          <h3>Android Background Audio</h3>
+          <p>
+            Minimize Orbit or lock your phone screen and keep YouTube music, courses, or podcasts playing.
+            Close the tab or app and audio stops immediately.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+          </div>
+          <h3>8 GB RAM Friendly</h3>
+          <p>
+            Lazy startup tabs, automatic tab sleeping for idle pages, and a 1 MB binary hash adblock engine
+            keep both Windows/Linux laptops and phones snappy.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </div>
+          <h3>Works With AI Sites &amp; Localhost</h3>
+          <p>
+            ChatGPT, Claude, Gemini, Perplexity, and DeepSeek work smoothly alongside local dev URLs like
+            <code>localhost:3000</code>, <code>*.localhost</code>, and <code>*.local</code> over HTTP.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+          </div>
+          <h3>Workspaces, Split View &amp; Reader</h3>
+          <p>
+            Keep Personal, Work, and Research tabs separate. View two pages side-by-side with one click,
+            or switch any article into clean Reader Mode.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon green">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </div>
+          <h3>In-App Updates</h3>
+          <p>
+            When a new version ships, Orbit shows an update badge directly inside the browser so you can
+            upgrade without hunting through GitHub pages.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Honest Comparison -->
+    <section class="section-divider" id="compare">
+      <span class="eyebrow">WHY PEOPLE SWITCH</span>
+      <h2>Orbit vs. standard bloated browsers</h2>
+      <p class="lead">
+        No gimmicks—just a clear look at what changes when you switch from heavy commercial browsers.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Feature / Daily Experience</th>
+              <th>Orbit Browser</th>
+              <th>Typical Mainstream Browser</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Ad &amp; tracker blocking</td>
+              <td class="good">Built-in out of the box (Web + YouTube)</td>
+              <td class="plain">Requires separate extensions or none on mobile</td>
+            </tr>
+            <tr>
+              <td>Android background YouTube playback</td>
+              <td class="good">Included free when minimized or screen locked</td>
+              <td class="plain">Pauses immediately unless paid subscription</td>
+            </tr>
+            <tr>
+              <td>Account login &amp; sync nagging</td>
+              <td class="good">Zero accounts, 100% local SQLite storage</td>
+              <td class="plain">Constant sign-in &amp; cloud sync prompts</td>
+            </tr>
+            <tr>
+              <td>Idle RAM on 8 GB devices</td>
+              <td class="good">Auto-sleeps inactive tabs &amp; lazy restores</td>
+              <td class="plain">Keeps heavy tabs awake consuming gigabytes</td>
+            </tr>
+            <tr>
+              <td>Telemetry &amp; crash/usage tracking</td>
+              <td class="good">Zero telemetry servers</td>
+              <td class="plain">Collects diagnostics, usage &amp; ad metrics</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Download & Easy 3-Step Install Center -->
+    <section class="section-divider" id="download">
+      <div class="dl-header" id="guides">
+        <div>
+          <span class="eyebrow">DIRECT DOWNLOAD &amp; INSTALL GUIDE</span>
+          <h2>Download Orbit for your device in one click</h2>
+        </div>
+        <div class="release-badge" style="margin-bottom: 0;">
+          <span class="dot"></span>
+          <span id="dl-version-tag">Latest: v0.1.13 • Windows, Android &amp; Linux</span>
+        </div>
+      </div>
+
+      <div class="os-tabs" role="tablist" aria-label="Operating system downloads">
+        <button id="tab-windows" type="button" class="os-tab active" onclick="selectOS('windows')">Windows</button>
+        <button id="tab-android" type="button" class="os-tab" onclick="selectOS('android')">Android Phone</button>
+        <button id="tab-linux" type="button" class="os-tab" onclick="selectOS('linux')">Linux</button>
+      </div>
+
+      <div class="dl-panel">
+        <div class="dl-grid">
+          <div>
+            <h3 id="os-title" style="font-size: 1.35rem; margin-bottom: 8px;">Orbit Browser for Windows (x64)</h3>
+            <p id="os-desc" style="color: var(--muted); font-size: 0.92rem; margin: 0;">
+              Works on Windows 10 and Windows 11. Installs cleanly per-user with automatic desktop updates.
+            </p>
+            <div class="dl-specs">
+              <span id="os-size">Size: ~119 MB</span>
+              <span>•</span>
+              <span id="os-format">Format: .exe Installer</span>
+            </div>
+            <div class="dl-actions">
+              <a
+                id="os-download-link"
+                class="btn btn-primary"
+                href="https://github.com/ArvindKumar993978/browser/releases/download/v0.1.13/Orbit-Browser-Setup-0.1.13.exe"
+              >
+                <span id="os-cta">Download Windows (.exe)</span>
+              </a>
+              <a
+                id="os-secondary-link"
+                class="btn btn-secondary"
+                style="display: none;"
+                href="#"
+              >
+                Download .deb Package
+              </a>
+            </div>
+          </div>
+
+          <div>
+            <span class="eyebrow" style="margin-bottom: 12px;">3-STEP EASY INSTALL (NO TECH SKILLS NEEDED)</span>
+            <ol class="steps-list" id="os-steps"></ol>
           </div>
         </div>
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          <a class="card" href="./privacy.html">
-            <h3>Privacy Policy &rarr;</h3>
-            <p>Zero telemetry, zero tracking servers, local SQLite storage, and Private Window guarantees.</p>
-          </a>
-          <a class="card" href="./security.html">
-            <h3>Security &amp; Protocol Architecture &rarr;</h3>
-            <p>Sandboxed tabs, strict http(s) protocol enforcement, TLS blocking, and IPC isolation.</p>
-          </a>
+
+        <div class="checksum-box">
+          <div class="checksum-head">
+            <span id="sha-label">SHA-256 VERIFICATION DIGEST</span>
+            <button id="copy-btn" type="button" class="copy-btn" onclick="copyChecksum()">Copy checksum</button>
+          </div>
+          <div class="checksum-well" id="os-checksum">Loading latest verified checksum from GitHub Releases...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Everyday Keyboard Shortcuts -->
+    <section class="section-divider">
+      <span class="eyebrow">DESKTOP SHORTCUTS</span>
+      <h2 style="margin-bottom: 20px;">Faster than reaching for your mouse</h2>
+      <div class="shortcuts-grid">
+        <div class="shortcut-chip"><span>Split View</span><kbd>Ctrl+\</kbd></div>
+        <div class="shortcut-chip"><span>Command Palette</span><kbd>Ctrl+K</kbd></div>
+        <div class="shortcut-chip"><span>Reader Mode</span><kbd>Ctrl+Alt+R</kbd></div>
+        <div class="shortcut-chip"><span>Reopen Closed Tab</span><kbd>Ctrl+Shift+T</kbd></div>
+        <div class="shortcut-chip"><span>Private Window</span><kbd>Ctrl+Shift+N</kbd></div>
+      </div>
+    </section>
+
+    <!-- Built For Real People + Recent Releases -->
+    <section class="section-divider">
+      <div class="story-grid">
+        <div class="card">
+          <span class="eyebrow">WHY WE BUILT ORBIT</span>
+          <h3 style="font-size: 1.28rem; margin-bottom: 10px;">Designed for real laptops &amp; phones, not $2,000 test rigs</h3>
+          <p style="margin-bottom: 12px;">
+            Most browsers optimize for high-end machines and push ads, news feeds, crypto wallets, or
+            mandatory logins onto everyone else. Orbit was created by Arvind Kumar so students,
+            developers, and everyday users get a calm, fast browser right after installing.
+          </p>
+          <p>
+            You don't need a GitHub account to use Orbit—just download the file for your Windows PC,
+            Android phone, or Linux computer above and share this page with anyone who wants faster,
+            ad-free browsing.
+          </p>
+        </div>
+
+        <div class="card">
+          <span class="eyebrow emerald">RECENT RELEASES</span>
+          <h3 style="font-size: 1.28rem; margin-bottom: 8px;">Latest improvements</h3>
+          <div id="release-feed">
+            <div class="release-item">
+              <div class="release-top">
+                <strong style="color: var(--emerald);">v0.1.13</strong>
+                <span style="color: var(--muted);">Windows · Linux · Android</span>
+              </div>
+              <div style="color: var(--muted); font-size: 0.88rem;">
+                Added Linux (.AppImage &amp; .deb), smoother YouTube ad-skip playback without delay,
+                full AI website &amp; localhost compatibility, and in-app Android update support.
+              </div>
+            </div>
+            <div class="release-item">
+              <div class="release-top">
+                <strong style="color: var(--text);">v0.1.11</strong>
+                <span style="color: var(--muted);">UI &amp; RAM Optimization</span>
+              </div>
+              <div style="color: var(--muted); font-size: 0.88rem;">
+                Clean single Orbit Search start tab, background YouTube audio on Android when
+                minimized, and 1 MB binary hash adblock engine for lower phone RAM usage.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Honest Privacy & FAQ -->
+    <section class="section-divider" id="privacy">
+      <div class="privacy-faq-grid" id="faq">
+        <div>
+          <span class="eyebrow emerald">HONEST PRIVACY PROMISE</span>
+          <h2>Your tabs stay on your device. Full stop.</h2>
+          <p style="color: var(--muted); margin: 16px 0 0;">
+            Orbit doesn't have an analytics server or user database. History, bookmarks, workspaces, and
+            site permissions stay inside local SQLite storage on your own machine.
+          </p>
+          <div class="promise-box">
+            <div class="promise-row">
+              <span style="color: var(--emerald);">✓</span>
+              <span>Zero telemetry or crash-reporting beacons</span>
+            </div>
+            <div class="promise-row">
+              <span style="color: var(--emerald);">✓</span>
+              <span>Sandboxed tabs &amp; strict http(s) protocol safety</span>
+            </div>
+            <div class="promise-row">
+              <span style="color: var(--emerald);">✓</span>
+              <span>Private Windows &amp; Tabs wipe history/cookies cleanly</span>
+            </div>
+            <div style="padding-top: 6px; display: flex; gap: 16px; font-size: 0.86rem;">
+              <a href="./privacy.html" style="color: var(--sky);">Read Privacy Policy &rarr;</a>
+              <a href="./security.html" style="color: var(--sky);">Security Architecture &rarr;</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-list">
+          <span class="eyebrow" style="margin-bottom: 4px;">FREQUENTLY ASKED QUESTIONS</span>
+
+          <details class="faq-item" open>
+            <summary>
+              <span>Is Orbit Browser completely free?</span>
+              <span class="faq-plus" style="color: var(--muted);">+</span>
+            </summary>
+            <div class="faq-ans">
+              Yes. Orbit Browser is 100% free on Windows, Android, and Linux—no paid plans, no trial
+              timers, and no subscription required for ad blocking or background audio.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Do I need a GitHub account to download or use Orbit?</span>
+              <span class="faq-plus" style="color: var(--muted);">+</span>
+            </summary>
+            <div class="faq-ans">
+              Not at all. Click any Download button on this page to get the direct installer (<code>.exe</code>,
+              <code>.apk</code>, <code>.AppImage</code>, or <code>.deb</code>). No account or sign-in is ever needed.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Why does Windows SmartScreen or Android ask permission on first install?</span>
+              <span class="faq-plus" style="color: var(--muted);">+</span>
+            </summary>
+            <div class="faq-ans">
+              Because Orbit is an independent free browser distributed directly instead of paid app stores,
+              Windows shows SmartScreen once (click <strong>More info &rarr; Run anyway</strong>) and
+              Android asks to allow installs from your browser once. You can always verify the exact file
+              with the SHA-256 digest shown above.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>What happens to background YouTube songs when I close the tab on Android?</span>
+              <span class="faq-plus" style="color: var(--muted);">+</span>
+            </summary>
+            <div class="faq-ans">
+              When you press Home or lock your screen, audio keeps playing smoothly with a notification
+              control. As soon as you close the tab, cut the last tab, or swipe Orbit away, playback
+              stops immediately.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Do ChatGPT, Claude, Gemini, and localhost dev servers work?</span>
+              <span class="faq-plus" style="color: var(--muted);">+</span>
+            </summary>
+            <div class="faq-ans">
+              Yes. Orbit allows essential OAuth/Cloudflare checks cleanly for AI websites and preserves HTTP
+              on <code>localhost</code>, <code>*.localhost</code>, <code>*.local</code>, and local LAN IPs.
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -482,55 +1203,315 @@
 
   <footer>
     <div class="container footer-inner">
-      <span>&copy; 2026 Orbit Browser by Arvind Kumar</span>
+      <span>&copy; 2026 Orbit Browser by Arvind Kumar • Open Architecture, Zero Telemetry</span>
       <div class="footer-links">
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
         <a href="./privacy.html">Privacy Policy</a>
-        <a href="./security.html">Security</a>
-        <a href="https://github.com/ArvindKumar993978/browser" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/ArvindKumar993978/browser/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="./security.html">Security Architecture</a>
+        <a href="https://github.com/ArvindKumar993978/browser/releases" target="_blank" rel="noopener">All Releases</a>
       </div>
     </div>
   </footer>
 
   <script>
-    function copyHash() {
-      const text = document.getElementById('sha256-text').textContent;
-      navigator.clipboard?.writeText(text);
-      const btn = document.querySelector('.copy-btn');
-      btn.textContent = 'Copied!';
-      setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+    const REPO = 'ArvindKumar993978/browser';
+    let currentVersion = '0.1.13';
+
+    const osConfig = {
+      windows: {
+        title: 'Orbit Browser for Windows (64-bit)',
+        desc: 'Works on Windows 10 and Windows 11. Installs cleanly per-user and supports automatic desktop updates.',
+        size: 'Size: ~119 MB',
+        format: 'Format: .exe Installer',
+        cta: 'Download Windows (.exe)',
+        url: 'https://github.com/' + REPO + '/releases/download/v0.1.13/Orbit-Browser-Setup-0.1.13.exe',
+        secondaryUrl: '',
+        secondaryLabel: '',
+        checksumLabel: 'SHA-256 CHECKSUM (WINDOWS INSTALLER)',
+        checksum: 'Check SHA-256 in latest GitHub Release or wait a moment for live fetch...',
+        steps: [
+          'Click <strong>Download Windows (.exe)</strong> to save the installer file.',
+          'Double-click the downloaded <code>.exe</code> file. If Windows SmartScreen appears, click <strong>More info</strong> &rarr; <strong>Run anyway</strong>.',
+          'Orbit opens immediately with Ad Shield active—no account or setup wizard needed.'
+        ]
+      },
+      android: {
+        title: 'Orbit Browser for Android',
+        desc: 'Requires Android 8.0+. Includes background YouTube audio when minimized, ad shield, and 1-tap in-app updates.',
+        size: 'Size: ~5 MB',
+        format: 'Format: .apk Package',
+        cta: 'Download Android (.apk)',
+        url: 'https://github.com/' + REPO + '/releases/download/v0.1.13/Orbit-Browser-Android-v0.1.13.apk',
+        secondaryUrl: '',
+        secondaryLabel: '',
+        checksumLabel: 'SHA-256 CHECKSUM (ANDROID APK)',
+        checksum: 'Check SHA-256 in latest GitHub Release or wait a moment for live fetch...',
+        steps: [
+          'Tap <strong>Download Android (.apk)</strong> and open the downloaded file from your notification bar.',
+          'When Android asks once for permission, enable <strong>Allow from this source</strong> and tap <strong>Install</strong>.',
+          'Open Orbit—future updates appear automatically as a green <code>Update</code> badge inside the browser.'
+        ]
+      },
+      linux: {
+        title: 'Orbit Browser for Linux (x86_64)',
+        desc: 'Works on Ubuntu, Debian, Fedora, Mint, and Arch. Pick portable AppImage or native .deb package.',
+        size: 'Size: ~105 MB',
+        format: 'Format: .AppImage / .deb',
+        cta: 'Download Linux (.AppImage)',
+        url: 'https://github.com/' + REPO + '/releases/download/v0.1.13/Orbit-Browser-Linux-0.1.13-x86_64.AppImage',
+        secondaryUrl: 'https://github.com/' + REPO + '/releases/download/v0.1.13/Orbit-Browser-Linux-0.1.13-amd64.deb',
+        secondaryLabel: 'Download .deb Package',
+        checksumLabel: 'SHA-256 CHECKSUM (LINUX APPIMAGE)',
+        checksum: 'Check SHA-256 in latest GitHub Release or wait a moment for live fetch...',
+        steps: [
+          'Download either the portable <code>.AppImage</code> or the Ubuntu/Debian <code>.deb</code> installer.',
+          'For AppImage run <code>chmod +x Orbit-Browser-Linux-*.AppImage &amp;&amp; ./Orbit-Browser-Linux-*.AppImage</code> (or <code>sudo apt install ./Orbit-Browser-Linux-*.deb</code>).',
+          'Launch Orbit Browser from your desktop menu—AppImage updates automatically via Settings.'
+        ]
+      }
+    };
+
+    let activeOS = 'windows';
+
+    function selectOS(os) {
+      if (!osConfig[os]) return;
+      activeOS = os;
+      const d = osConfig[os];
+      document.getElementById('os-title').textContent = d.title;
+      document.getElementById('os-desc').textContent = d.desc;
+      document.getElementById('os-size').textContent = d.size;
+      document.getElementById('os-format').textContent = d.format;
+      document.getElementById('os-cta').textContent = d.cta;
+      document.getElementById('os-download-link').href = d.url;
+      document.getElementById('sha-label').textContent = d.checksumLabel;
+      document.getElementById('os-checksum').textContent = d.checksum;
+
+      const secLink = document.getElementById('os-secondary-link');
+      if (d.secondaryUrl) {
+        secLink.href = d.secondaryUrl;
+        secLink.textContent = d.secondaryLabel;
+        secLink.style.display = 'inline-flex';
+      } else {
+        secLink.style.display = 'none';
+      }
+
+      document.getElementById('os-steps').innerHTML = d.steps
+        .map(
+          (step, i) =>
+            '<li class="step-item"><span class="step-num">0' +
+            (i + 1) +
+            '</span><span>' +
+            step +
+            '</span></li>'
+        )
+        .join('');
+
+      document.querySelectorAll('.os-tab').forEach((btn) => btn.classList.remove('active'));
+      document.getElementById('tab-' + os).classList.add('active');
     }
 
-    // Automatically point buttons to the newest public GitHub Release once published
-    fetch('https://api.github.com/repos/ArvindKumar993978/browser/releases/latest')
+    function copyChecksum() {
+      const text = document.getElementById('os-checksum').textContent;
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('copy-btn');
+        btn.textContent = 'Copied!';
+        btn.style.color = '#10b981';
+        setTimeout(() => {
+          btn.textContent = 'Copy checksum';
+          btn.style.color = '#38bdf8';
+        }, 1800);
+      });
+    }
+
+    function shareSite() {
+      const btn = document.getElementById('share-btn');
+      const shareData = {
+        title: 'Orbit Browser',
+        text: 'Check out Orbit Browser — fast, ad-free browser with Android background YouTube playback and low RAM usage.',
+        url: window.location.href
+      };
+      if (navigator.share) {
+        navigator.share(shareData).catch(() => {});
+        return;
+      }
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(window.location.href).then(() => {
+          btn.textContent = 'Link Copied!';
+          setTimeout(() => { btn.textContent = 'Share'; }, 1800);
+        });
+      }
+    }
+
+    const previewWorkspaces = {
+      Personal: {
+        url: 'orbit://home — Orbit Search',
+        blocked: 'Shield: 14 blocked',
+        ram: 'Split View Ready',
+        wsLabel: 'WORKSPACE: PERSONAL',
+        query: 'Search privately or enter a URL...',
+        tiles: [
+          ['YouTube', 'Ad-Free Audio'],
+          ['ChatGPT', 'Full OAuth'],
+          ['localhost:3000', 'Dev Ready']
+        ],
+        p2Mode: 'Reader Mode & Split View',
+        p2Title: 'Built for 8 GB RAM laptops & daily Android use',
+        p2Body:
+          'Idle background tabs go to sleep automatically to free memory—while keeping your playing YouTube music or lecture running smoothly even when minimized.',
+        p2Note: 'Ghostery filter lists & YouTube ad guard active out of the box'
+      },
+      Work: {
+        url: 'http://localhost:5173/ — Local Dev + AI Docs',
+        blocked: 'Shield: Dev Local Bypass',
+        ram: '240 MB RAM',
+        wsLabel: 'WORKSPACE: WORK',
+        query: 'http://localhost:5173/',
+        tiles: [
+          ['localhost:5173', 'Vite App'],
+          ['Claude', 'AI Coding'],
+          ['GitHub', 'PR Review']
+        ],
+        p2Mode: 'Side-by-Side Split View',
+        p2Title: 'Code locally next to AI tools without tab hopping',
+        p2Body:
+          'Orbit keeps localhost, *.localhost, and *.local URLs on HTTP cleanly while allowing ChatGPT, Claude, and Gemini logins without broken auth loops.',
+        p2Note: 'Click either Split pane to target it directly from the address bar'
+      },
+      Research: {
+        url: 'https://developer.mozilla.org — Reader Mode',
+        blocked: 'Shield: 29 trackers blocked',
+        ram: '4 Tabs Sleeping',
+        wsLabel: 'WORKSPACE: RESEARCH',
+        query: 'Web performance & memory notes...',
+        tiles: [
+          ['Wikipedia', 'Clean Read'],
+          ['Perplexity', 'Citations'],
+          ['4 Tabs', 'Sleeping RAM']
+        ],
+        p2Mode: 'Zero-XSS Reader Mode',
+        p2Title: 'Strip away popups, newsletter modals & sidebars',
+        p2Body:
+          'Press Ctrl+Alt+R to switch any busy article into Dark, Sepia, or Light reading view while background tabs stay asleep until you need them.',
+        p2Note: '29 tracking beacons & cookie banners blocked on this research session'
+      }
+    };
+
+    function switchPreview(name, btn) {
+      const p = previewWorkspaces[name];
+      if (!p) return;
+      document.querySelectorAll('.ws-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('preview-url').textContent = p.url;
+      document.getElementById('preview-blocked').textContent = p.blocked;
+      document.getElementById('preview-ram').textContent = p.ram;
+      document.getElementById('pane1-ws').textContent = p.wsLabel;
+      document.getElementById('pane1-query').textContent = p.query;
+      document.getElementById('tile1-title').textContent = p.tiles[0][0];
+      document.getElementById('tile1-sub').textContent = p.tiles[0][1];
+      document.getElementById('tile2-title').textContent = p.tiles[1][0];
+      document.getElementById('tile2-sub').textContent = p.tiles[1][1];
+      document.getElementById('tile3-title').textContent = p.tiles[2][0];
+      document.getElementById('tile3-sub').textContent = p.tiles[2][1];
+      document.getElementById('pane2-mode').textContent = p.p2Mode;
+      document.getElementById('pane2-title').textContent = p.p2Title;
+      document.getElementById('pane2-body').textContent = p.p2Body;
+      document.getElementById('pane2-note').innerHTML =
+        '<span style="color: var(--emerald);">✓</span> ' + p.p2Note;
+    }
+
+    function detectVisitorOS() {
+      const ua = navigator.userAgent || '';
+      if (/Android/i.test(ua)) return 'android';
+      if (/Linux/i.test(ua)) return 'linux';
+      return 'windows';
+    }
+
+    function formatMb(bytes, fallbackMb) {
+      if (!bytes) return fallbackMb;
+      return '~' + Math.max(1, Math.round(bytes / (1024 * 1024))) + ' MB';
+    }
+
+    // Initialize default OS based on visitor platform
+    selectOS(detectVisitorOS());
+
+    // Fetch live GitHub Releases metadata cleanly (non-blocking)
+    fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=3')
       .then((res) => (res.ok ? res.json() : null))
-      .then((release) => {
-        if (!release || !Array.isArray(release.assets)) return;
-        const exe = release.assets.find((a) => a.name && a.name.endsWith('.exe') && !a.name.includes('__uninstaller'));
-        const appImage = release.assets.find((a) => a.name && a.name.endsWith('.AppImage'));
-        const apk = release.assets.find((a) => a.name && a.name.endsWith('.apk'));
-        const tag = release.tag_name || 'v0.1.12';
+      .then((releases) => {
+        if (!Array.isArray(releases) || releases.length === 0) return;
+        const latest = releases[0];
+        const assets = Array.isArray(latest.assets) ? latest.assets : [];
+        const tag = latest.tag_name || ('v' + currentVersion);
+        currentVersion = tag.replace(/^v/i, '');
+
+        const exe = assets.find((a) => a.name && a.name.endsWith('.exe') && !a.name.includes('__uninstaller'));
+        const apk = assets.find((a) => a.name && a.name.endsWith('.apk'));
+        const appImage = assets.find((a) => a.name && a.name.endsWith('.AppImage'));
+        const deb = assets.find((a) => a.name && a.name.endsWith('.deb'));
+
         if (exe) {
-          document.getElementById('hero-download').href = exe.browser_download_url;
-          document.getElementById('nav-download').href = exe.browser_download_url;
-          document.getElementById('sha256-label').textContent = 'SHA-256 (' + exe.name + ')';
+          osConfig.windows.url = exe.browser_download_url;
+          osConfig.windows.cta = 'Download ' + exe.name;
+          osConfig.windows.size = 'Size: ' + formatMb(exe.size, '~119 MB');
           if (exe.digest && exe.digest.startsWith('sha256:')) {
-            document.getElementById('sha256-text').textContent = exe.digest.replace('sha256:', '').toUpperCase();
+            osConfig.windows.checksum = exe.digest.replace('sha256:', '').toUpperCase();
           }
+          document.getElementById('hero-windows').href = exe.browser_download_url;
         }
         if (apk) {
+          osConfig.android.url = apk.browser_download_url;
+          osConfig.android.cta = 'Download ' + apk.name;
+          osConfig.android.size = 'Size: ' + formatMb(apk.size, '~5 MB');
+          if (apk.digest && apk.digest.startsWith('sha256:')) {
+            osConfig.android.checksum = apk.digest.replace('sha256:', '').toUpperCase();
+          }
           document.getElementById('hero-android').href = apk.browser_download_url;
         }
         if (appImage) {
+          osConfig.linux.url = appImage.browser_download_url;
+          osConfig.linux.cta = 'Download ' + appImage.name;
+          osConfig.linux.size = 'Size: ' + formatMb(appImage.size, '~105 MB');
+          if (appImage.digest && appImage.digest.startsWith('sha256:')) {
+            osConfig.linux.checksum = appImage.digest.replace('sha256:', '').toUpperCase();
+          }
           document.getElementById('hero-linux').href = appImage.browser_download_url;
         }
+        if (deb) {
+          osConfig.linux.secondaryUrl = deb.browser_download_url;
+          osConfig.linux.secondaryLabel = 'Download ' + deb.name;
+        }
+
+        document.getElementById('version-pill').textContent =
+          tag + ' • Windows, Android & Linux • Free Forever';
+        document.getElementById('dl-version-tag').textContent =
+          'Latest: ' + tag + ' • Verified GitHub Release';
         document.getElementById('nav-download').textContent = 'Download ' + tag;
-        document.getElementById('version-pill').textContent = 'Windows · Linux · Android (.apk) · ' + tag + ' · Zero Telemetry';
-        const winMb = exe ? Math.round((exe.size || 125000000) / (1024 * 1024)) : 119;
-        const linMb = appImage ? Math.round((appImage.size || 110000000) / (1024 * 1024)) : 105;
-        const apkMb = apk ? Math.max(1, Math.round((apk.size || 5000000) / (1024 * 1024))) : 5;
-        document.getElementById('file-meta').textContent =
-          'Windows (.exe ~' + winMb + ' MB) · Linux (.AppImage ~' + linMb + ' MB) · Android (.apk ~' + apkMb + ' MB) · Zero Telemetry';
+
+        selectOS(activeOS);
+
+        const feedEl = document.getElementById('release-feed');
+        if (feedEl && releases.length > 0) {
+          feedEl.innerHTML = releases
+            .slice(0, 3)
+            .map((rel, idx) => {
+              const date = rel.published_at ? rel.published_at.slice(0, 10) : '';
+              const summary = (rel.name || rel.tag_name || '') + (rel.body ? ' — ' + rel.body.replace(/\s+/g, ' ').slice(0, 140) : '');
+              return (
+                '<div class="release-item">' +
+                '<div class="release-top">' +
+                '<strong style="color:' + (idx === 0 ? 'var(--emerald)' : 'var(--text)') + ';">' + (rel.tag_name || '') + '</strong>' +
+                '<span style="color:var(--muted);">' + date + '</span>' +
+                '</div>' +
+                '<div style="color:var(--muted); font-size:0.86rem;">' +
+                summary.replace(/</g, '&lt;').replace(/>/g, '&gt;') +
+                '</div>' +
+                '</div>'
+              );
+            })
+            .join('');
+        }
       })
       .catch(() => {});
   </script>
