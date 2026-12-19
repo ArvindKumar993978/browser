@@ -15,12 +15,14 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.net.http.SslError
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.text.Editable
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
@@ -58,6 +60,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : AppCompatActivity() {
 
@@ -76,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootLayout: LinearLayout
     private lateinit var topHeader: LinearLayout
     private lateinit var workspaceStrip: LinearLayout
+    private lateinit var tabScroll: HorizontalScrollView
     private lateinit var tabStrip: LinearLayout
     private lateinit var navBar: LinearLayout
     private lateinit var bottomBar: LinearLayout
@@ -111,6 +115,7 @@ class MainActivity : AppCompatActivity() {
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var pendingPermAction: ((Boolean, Boolean) -> Unit)? = null
     private var latestReleaseInfo: AppReleaseInfo? = null
+    private val shieldUpdatePending = AtomicBoolean(false)
 
     private val sleepChecker = object : Runnable {
         override fun run() {
@@ -157,7 +162,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        persistSession()
+        persistSession(async = true)
         syncBackgroundMediaService()
     }
 
@@ -209,29 +214,31 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#0f1117"))
         }
 
-        // Row 1: Workspaces + Horizontal Tabs + New Tab + Restore
-        val topScroll = HorizontalScrollView(this).apply {
+        // Row 1: Dedicated Workspace Strip (readable on phones without crowding tabs)
+        val wsScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            setPadding(d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
-        }
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            setPadding(d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 4))
         }
         workspaceStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        wsScroll.addView(workspaceStrip)
+        topHeader.addView(wsScroll)
+
+        // Row 2: Dedicated Full-Width Tab Strip with crisp touch targets
+        tabScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setPadding(d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 2), d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 6))
+        }
         tabStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        topRow.addView(workspaceStrip)
-        topRow.addView(tabStrip)
-        topScroll.addView(topRow)
-        topHeader.addView(topScroll)
+        tabScroll.addView(tabStrip)
+        topHeader.addView(tabScroll)
 
-        // Row 2: Wide Omnibox + Reload + Menu (thumb actions sit cleanly in bottomBar)
+        // Row 3: Wide Omnibox + Reload + Menu (thumb actions sit cleanly in bottomBar)
         navBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -242,23 +249,24 @@ class MainActivity : AppCompatActivity() {
         val omnibox = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = d.roundedBg("#0f1117", 20f, this@MainActivity, "#334155")
-            setPadding(d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
-            layoutParams = LinearLayout.LayoutParams(0, d.dp(this@MainActivity, 38), 1f).apply {
+            background = d.roundedBg("#0f1117", 22f, this@MainActivity, "#334155")
+            setPadding(d.dp(this@MainActivity, 12), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
+            layoutParams = LinearLayout.LayoutParams(0, d.dp(this@MainActivity, 42), 1f).apply {
                 marginEnd = d.dp(this@MainActivity, 6)
             }
         }
 
         securityBadge = TextView(this).apply {
             text = "🔒"
-            textSize = 12f
+            textSize = 14f
             setPadding(0, 0, d.dp(this@MainActivity, 6), 0)
         }
         addressInput = EditText(this).apply {
             hint = "Search Orbit or enter URL..."
             setHintTextColor(Color.parseColor("#64748b"))
             setTextColor(Color.parseColor("#f1f5f9"))
-            textSize = 13f
+            textSize = 14.5f
+            ellipsize = TextUtils.TruncateAt.END
             background = null
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_GO
@@ -285,17 +293,17 @@ class MainActivity : AppCompatActivity() {
         }
         shieldPill = TextView(this).apply {
             text = "🛡"
-            textSize = 11f
+            textSize = 12.5f
             setTextColor(Color.parseColor("#7dd3fc"))
             background = d.roundedBg("#1e293b", 12f, this@MainActivity)
-            setPadding(d.dp(this@MainActivity, 7), d.dp(this@MainActivity, 3), d.dp(this@MainActivity, 7), d.dp(this@MainActivity, 3))
+            setPadding(d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
             setOnClickListener { toggleActiveSiteShield() }
         }
         bookmarkStar = TextView(this).apply {
             text = "☆"
-            textSize = 16f
+            textSize = 18f
             setTextColor(Color.parseColor("#94a3b8"))
-            setPadding(d.dp(this@MainActivity, 6), 0, d.dp(this@MainActivity, 2), 0)
+            setPadding(d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 4))
             setOnClickListener { toggleActiveBookmark() }
         }
         omnibox.addView(securityBadge)
@@ -307,10 +315,10 @@ class MainActivity : AppCompatActivity() {
         btnReload = navIcon("↻") { reloadOrStopActive() }
         updateBadge = TextView(this).apply {
             text = "⬇ Update"
-            textSize = 11f
+            textSize = 12.5f
             setTextColor(Color.parseColor("#6ee7b7"))
             background = d.roundedBg("#065f46", 12f, this@MainActivity, "#10b981")
-            setPadding(d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
+            setPadding(d.dp(this@MainActivity, 9), d.dp(this@MainActivity, 5), d.dp(this@MainActivity, 9), d.dp(this@MainActivity, 5))
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = d.dp(this@MainActivity, 4)
@@ -353,7 +361,7 @@ class MainActivity : AppCompatActivity() {
             hint = "Find in page..."
             setHintTextColor(Color.parseColor("#64748b"))
             setTextColor(Color.parseColor("#f1f5f9"))
-            textSize = 13f
+            textSize = 14.5f
             isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             addTextChangedListener(object : TextWatcher {
@@ -366,7 +374,7 @@ class MainActivity : AppCompatActivity() {
         }
         findCountText = TextView(this).apply {
             setTextColor(Color.parseColor("#94a3b8"))
-            textSize = 11f
+            textSize = 12.5f
             setPadding(d.dp(this@MainActivity, 6), 0, d.dp(this@MainActivity, 6), 0)
         }
         findBar.addView(findInput)
@@ -389,7 +397,7 @@ class MainActivity : AppCompatActivity() {
         }
         permissionText = TextView(this).apply {
             setTextColor(Color.parseColor("#e2e8f0"))
-            textSize = 12f
+            textSize = 13.5f
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val bOnce = smallActionBtn("Allow", "#334155") { resolvePermission(true, false) }
@@ -470,7 +478,7 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#0f1117"))
             setPadding(d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 4))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, d.dp(this@MainActivity, 44))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, d.dp(this@MainActivity, 48))
         }
         btnBack = bottomNavIcon("←") { activeTab()?.let { if (it.webView?.canGoBack() == true) it.webView?.goBack() } }
         btnForward = bottomNavIcon("→") { activeTab()?.let { if (it.webView?.canGoForward() == true) it.webView?.goForward() } }
@@ -507,7 +515,7 @@ class MainActivity : AppCompatActivity() {
     private fun bottomNavIcon(label: String, onClick: () -> Unit): TextView {
         return TextView(this).apply {
             text = label
-            textSize = 16f
+            textSize = 18f
             setTextColor(Color.parseColor("#e2e8f0"))
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
@@ -524,10 +532,10 @@ class MainActivity : AppCompatActivity() {
         val d = BrowserDialogs
         return TextView(this).apply {
             text = label
-            textSize = 15f
+            textSize = 17f
             setTextColor(Color.parseColor("#e2e8f0"))
             gravity = Gravity.CENTER
-            setPadding(d.dp(this@MainActivity, 7), d.dp(this@MainActivity, 5), d.dp(this@MainActivity, 7), d.dp(this@MainActivity, 5))
+            setPadding(d.dp(this@MainActivity, 9), d.dp(this@MainActivity, 7), d.dp(this@MainActivity, 9), d.dp(this@MainActivity, 7))
             setOnClickListener { onClick() }
         }
     }
@@ -536,14 +544,14 @@ class MainActivity : AppCompatActivity() {
         val d = BrowserDialogs
         return TextView(this).apply {
             text = label
-            textSize = 11.5f
+            textSize = 13f
             setTextColor(Color.WHITE)
             background = d.roundedBg(bgHex, 6f, this@MainActivity)
-            setPadding(d.dp(this@MainActivity, 9), d.dp(this@MainActivity, 5), d.dp(this@MainActivity, 9), d.dp(this@MainActivity, 5))
+            setPadding(d.dp(this@MainActivity, 11), d.dp(this@MainActivity, 7), d.dp(this@MainActivity, 11), d.dp(this@MainActivity, 7))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = d.dp(this@MainActivity, 5) }
+            ).apply { marginStart = d.dp(this@MainActivity, 6) }
             setOnClickListener { onClick() }
         }
     }
@@ -637,6 +645,12 @@ class MainActivity : AppCompatActivity() {
             displayZoomControls = false
             useWideViewPort = true
             loadWithOverviewMode = true
+            layoutAlgorithm = WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING
+            minimumFontSize = 10
+            mediaPlaybackRequiresUserGesture = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                offscreenPreRaster = true
+            }
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = true
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -727,7 +741,7 @@ class MainActivity : AppCompatActivity() {
                 if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
                     if (adblocker.shouldBlockRequest(targetUrl, pageHost)) {
                         tab.blockedCount += 1
-                        if (tab.id == activeTabId) handler.post { updateShieldBadge() }
+                        if (tab.id == activeTabId) scheduleShieldBadgeUpdate()
                         return true
                     }
                 }
@@ -747,7 +761,7 @@ class MainActivity : AppCompatActivity() {
                     return WebResourceResponse(
                         "text/html",
                         "utf-8",
-                        ByteArrayInputStream(OrbitHomePage.HTML.toByteArray(Charsets.UTF_8))
+                        ByteArrayInputStream(OrbitHomePage.HTML_BYTES)
                     )
                 }
                 if (request.isForMainFrame) return null
@@ -759,7 +773,7 @@ class MainActivity : AppCompatActivity() {
                 if (adblocker.shouldBlockRequest(reqUrl, pageHost)) {
                     tab.blockedCount += 1
                     if (tab.id == activeTabId) {
-                        handler.post { updateShieldBadge() }
+                        scheduleShieldBadgeUpdate()
                     }
                     return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
                 }
@@ -776,13 +790,15 @@ class MainActivity : AppCompatActivity() {
                     tab.isSecure = url.startsWith("https://")
                     tab.blockedCount = 0
                 }
-                view?.evaluateJavascript(BACKGROUND_MEDIA_SCRIPT, null)
-                val settings = storage.getSettings()
-                val pageHost = UrlUtils.extractHostname(tab.url)
-                if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
-                    view?.evaluateJavascript(adblocker.buildCosmeticScript(tab.url), null)
+                if (!OrbitHomePage.isOrbitHomeUrl(tab.url)) {
+                    view?.evaluateJavascript(BACKGROUND_MEDIA_SCRIPT, null)
+                    val settings = storage.getSettings()
+                    val pageHost = UrlUtils.extractHostname(tab.url)
+                    if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
+                        view?.evaluateJavascript(adblocker.buildCosmeticScript(tab.url), null)
+                    }
                 }
-                if (tab.id == activeTabId) refreshChrome()
+                if (tab.id == activeTabId) updateNavStateOnly()
             }
 
             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
@@ -790,13 +806,15 @@ class MainActivity : AppCompatActivity() {
                 if (!url.isNullOrBlank()) {
                     tab.url = url
                     tab.isSecure = url.startsWith("https://")
-                    view?.evaluateJavascript(BACKGROUND_MEDIA_SCRIPT, null)
-                    val settings = storage.getSettings()
-                    val pageHost = UrlUtils.extractHostname(url)
-                    if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
-                        view?.evaluateJavascript(adblocker.buildCosmeticScript(url), null)
+                    if (!OrbitHomePage.isOrbitHomeUrl(url)) {
+                        view?.evaluateJavascript(BACKGROUND_MEDIA_SCRIPT, null)
+                        val settings = storage.getSettings()
+                        val pageHost = UrlUtils.extractHostname(url)
+                        if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
+                            view?.evaluateJavascript(adblocker.buildCosmeticScript(url), null)
+                        }
                     }
-                    if (tab.id == activeTabId) refreshChrome()
+                    if (tab.id == activeTabId) updateNavStateOnly()
                 }
             }
 
@@ -809,18 +827,21 @@ class MainActivity : AppCompatActivity() {
                 tab.title = OrbitHomePage.sanitizeTabTitle(view?.title, tab.url)
                 tab.canGoBack = view?.canGoBack() ?: false
                 tab.canGoForward = view?.canGoForward() ?: false
-                view?.evaluateJavascript(BACKGROUND_MEDIA_SCRIPT, null)
-                val settings = storage.getSettings()
-                val pageHost = UrlUtils.extractHostname(tab.url)
-                if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
-                    view?.evaluateJavascript(adblocker.buildCosmeticScript(tab.url), null)
-                }
-                if (!tab.isPrivate && tab.lastError == null && tab.certError == null && !OrbitHomePage.isOrbitHomeUrl(tab.url)) {
-                    storage.addHistory(tab.url, tab.title)
+                if (!OrbitHomePage.isOrbitHomeUrl(tab.url)) {
+                    view?.evaluateJavascript(BACKGROUND_MEDIA_SCRIPT, null)
+                    val settings = storage.getSettings()
+                    val pageHost = UrlUtils.extractHostname(tab.url)
+                    if (settings.adBlockGlobal && (pageHost.isEmpty() || !storage.isAdblockDisabledForHost(pageHost))) {
+                        view?.evaluateJavascript(adblocker.buildCosmeticScript(tab.url), null)
+                    }
+                    if (!tab.isPrivate && tab.lastError == null && tab.certError == null) {
+                        storage.addHistoryAsync(tab.url, tab.title)
+                    }
                 }
                 if (tab.id == activeTabId) {
                     renderErrorOverlayIfNeeded()
-                    refreshChrome()
+                    updateNavStateOnly()
+                    refreshTabsOnly()
                 }
             }
 
@@ -1144,7 +1165,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshChrome() {
         val d = BrowserDialogs
-        val active = activeTab()
         val bgBase = if (privateMode) "#120f1d" else "#0f1117"
         val bgBar = if (privateMode) "#1d1730" else "#1a1e29"
         rootLayout.setBackgroundColor(Color.parseColor(bgBase))
@@ -1158,10 +1178,11 @@ class MainActivity : AppCompatActivity() {
         if (privateMode) {
             workspaceStrip.addView(TextView(this).apply {
                 text = "Private"
-                textSize = 11f
+                textSize = 12.5f
+                setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#e9d5ff"))
-                background = d.roundedBg("#4c1d95", 6f, this@MainActivity)
-                setPadding(d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
+                background = d.roundedBg("#4c1d95", 8f, this@MainActivity)
+                setPadding(d.dp(this@MainActivity, 11), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 11), d.dp(this@MainActivity, 6))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     marginEnd = d.dp(this@MainActivity, 6)
                 }
@@ -1172,19 +1193,24 @@ class MainActivity : AppCompatActivity() {
             val selected = ws.id == activeWorkspaceId
             workspaceStrip.addView(TextView(this).apply {
                 text = ws.name
-                textSize = 11f
-                setTextColor(Color.parseColor(if (selected) "#ffffff" else "#94a3b8"))
-                background = d.roundedBg(if (selected) "#334155" else "#161922", 6f, this@MainActivity)
-                setPadding(d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
+                textSize = 12.5f
+                setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(Color.parseColor(if (selected) "#ffffff" else "#cbd5e1"))
+                background = d.roundedBg(if (selected) "#334155" else "#161922", 8f, this@MainActivity, if (selected) "#475569" else null)
+                setPadding(d.dp(this@MainActivity, 12), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 12), d.dp(this@MainActivity, 6))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = d.dp(this@MainActivity, 4)
+                    marginEnd = d.dp(this@MainActivity, 6)
                 }
                 setOnClickListener { switchWorkspace(ws.id) }
             })
         }
 
         refreshTabsOnly()
+        updateNavStateOnly()
+    }
 
+    private fun updateNavStateOnly() {
+        val active = activeTab()
         if (active != null && !addressInput.hasFocus()) {
             addressInput.setText(if (OrbitHomePage.isOrbitHomeUrl(active.url)) "" else active.url)
         }
@@ -1204,63 +1230,89 @@ class MainActivity : AppCompatActivity() {
     private fun refreshTabsOnly() {
         val d = BrowserDialogs
         tabStrip.removeAllViews()
+        var activePillView: View? = null
         val wsTabs = tabs.filter { it.workspaceId == activeWorkspaceId }
         wsTabs.forEach { tab ->
             val isActive = tab.id == activeTabId
             val isSplit = splitPair?.first == tab.id || splitPair?.second == tab.id
             val pillBg = when {
-                isActive -> if (tab.isPrivate) "#1d1730" else "#1a1e29"
+                isActive -> if (tab.isPrivate) "#281f42" else "#1f2737"
                 isSplit -> "#0c4a6e"
                 else -> "#141824"
             }
             val pill = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = d.roundedBg(pillBg, 8f, this@MainActivity, if (isActive) "#334155" else null)
-                alpha = if (tab.isSleeping) 0.65f else 1f
-                setPadding(d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 5), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 5))
+                background = d.roundedBg(pillBg, 10f, this@MainActivity, if (isActive) "#38bdf8" else "#232a3a")
+                alpha = if (tab.isSleeping) 0.72f else 1f
+                setPadding(d.dp(this@MainActivity, 12), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 6))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = d.dp(this@MainActivity, 5)
+                    marginEnd = d.dp(this@MainActivity, 6)
                 }
                 setOnClickListener { switchTab(tab.id) }
             }
             val labelPrefix = if (tab.isSleeping) "☾ " else ""
             pill.addView(TextView(this).apply {
-                text = "$labelPrefix${tab.title.take(18)}"
-                textSize = 11.5f
-                setTextColor(Color.parseColor(if (isActive) "#ffffff" else "#cbd5e1"))
+                text = "$labelPrefix${tab.title}"
+                textSize = 13f
+                setTypeface(null, if (isActive) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(Color.parseColor(if (isActive) "#ffffff" else "#e2e8f0"))
                 maxLines = 1
+                maxWidth = d.dp(this@MainActivity, 170)
+                ellipsize = TextUtils.TruncateAt.END
             })
             pill.addView(TextView(this).apply {
-                text = "  ✕"
-                textSize = 11f
+                text = "✕"
+                textSize = 13f
                 setTextColor(Color.parseColor("#94a3b8"))
+                gravity = Gravity.CENTER
+                setPadding(d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 4), d.dp(this@MainActivity, 8), d.dp(this@MainActivity, 4))
                 setOnClickListener { closeTab(tab.id) }
             })
+            if (isActive) activePillView = pill
             tabStrip.addView(pill)
         }
 
         tabStrip.addView(TextView(this).apply {
-            text = "+"
-            textSize = 15f
+            text = "+ New"
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#38bdf8"))
-            background = d.roundedBg("#1a1e29", 8f, this@MainActivity)
-            setPadding(d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 3), d.dp(this@MainActivity, 10), d.dp(this@MainActivity, 3))
+            background = d.roundedBg("#1a202e", 10f, this@MainActivity, "#283247")
+            setPadding(d.dp(this@MainActivity, 12), d.dp(this@MainActivity, 7), d.dp(this@MainActivity, 12), d.dp(this@MainActivity, 7))
             setOnClickListener { createTab(OrbitHomePage.ORBIT_HOME_URL, activate = true, title = "Orbit Search", workspaceId = activeWorkspaceId, privateTab = privateMode) }
         })
 
         if (closedTabs.isNotEmpty()) {
             tabStrip.addView(TextView(this).apply {
                 text = "↺"
-                textSize = 14f
+                textSize = 15f
                 setTextColor(Color.parseColor("#cbd5e1"))
-                background = d.roundedBg("#1a1e29", 8f, this@MainActivity)
-                setPadding(d.dp(this@MainActivity, 9), d.dp(this@MainActivity, 3), d.dp(this@MainActivity, 9), d.dp(this@MainActivity, 3))
+                background = d.roundedBg("#1a202e", 10f, this@MainActivity, "#283247")
+                setPadding(d.dp(this@MainActivity, 11), d.dp(this@MainActivity, 6), d.dp(this@MainActivity, 11), d.dp(this@MainActivity, 6))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    marginStart = d.dp(this@MainActivity, 4)
+                    marginStart = d.dp(this@MainActivity, 6)
                 }
                 setOnClickListener { restoreClosedTab() }
             })
+        }
+
+        activePillView?.let { targetView ->
+            tabScroll.post {
+                val scrollX = (targetView.left - d.dp(this, 16)).coerceAtLeast(0)
+                tabScroll.smoothScrollTo(scrollX, 0)
+            }
+        }
+    }
+
+    private fun scheduleShieldBadgeUpdate() {
+        if (shieldUpdatePending.compareAndSet(false, true)) {
+            handler.postDelayed({
+                shieldUpdatePending.set(false)
+                if (!isFinishing && !isDestroyed) {
+                    updateShieldBadge()
+                }
+            }, 250L)
         }
     }
 
@@ -1305,20 +1357,22 @@ class MainActivity : AppCompatActivity() {
         items.forEach { s ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(BrowserDialogs.dp(this@MainActivity, 8), BrowserDialogs.dp(this@MainActivity, 7), BrowserDialogs.dp(this@MainActivity, 8), BrowserDialogs.dp(this@MainActivity, 7))
+                setPadding(BrowserDialogs.dp(this@MainActivity, 10), BrowserDialogs.dp(this@MainActivity, 10), BrowserDialogs.dp(this@MainActivity, 10), BrowserDialogs.dp(this@MainActivity, 10))
                 setOnClickListener { commitAddress(s.url) }
             }
             row.addView(TextView(this).apply {
                 text = (if (s.source == "bookmark") "★ " else "🕒 ") + s.title
                 setTextColor(Color.parseColor("#f1f5f9"))
-                textSize = 12.5f
+                textSize = 14f
                 maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
             })
             row.addView(TextView(this).apply {
                 text = s.url
                 setTextColor(Color.parseColor("#94a3b8"))
-                textSize = 11f
+                textSize = 12.5f
                 maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
             })
             suggestionsBox.addView(row)
         }
@@ -1621,16 +1675,28 @@ class MainActivity : AppCompatActivity() {
               ['play', 'playing', 'pause', 'ended', 'emptied'].forEach((evt) => {
                 document.addEventListener(evt, () => setTimeout(syncState, 50), true);
               });
-              setInterval(syncState, 2500);
+              let intervalId = null;
+              const ensurePoll = () => {
+                if (intervalId !== null) return;
+                if (isYoutube || document.querySelector('video, audio')) {
+                  intervalId = setInterval(syncState, 2500);
+                }
+              };
+              document.addEventListener('play', ensurePoll, true);
+              ensurePoll();
             })();
         """.trimIndent()
     }
 
-    private fun persistSession() {
+    private fun persistSession(async: Boolean = false) {
         val normalTabs = tabs.filter { !it.isPrivate && UrlUtils.isAllowedWebUrl(it.url) }.map {
             SavedSessionTab(it.url, it.title, it.workspaceId, it.id == activeTabId)
         }
-        storage.saveSessionTabs(normalTabs)
+        if (async) {
+            storage.saveSessionTabsAsync(normalTabs)
+        } else {
+            storage.saveSessionTabs(normalTabs)
+        }
     }
 
     private fun handleBackPress() {

@@ -13,7 +13,7 @@ interface SessionPipelineOptions {
   onRequestBlocked: (webContentsId: number) => void
 }
 
-const EXTRA_AD_HOSTS = [
+const EXTRA_AD_HOST_SET = new Set([
   'doubleclick.net',
   'googlesyndication.com',
   'googleadservices.com',
@@ -48,9 +48,9 @@ const EXTRA_AD_HOSTS = [
   'ads.tiktok.com',
   'analytics.tiktok.com',
   'bat.bing.com'
-]
+])
 
-const ESSENTIAL_WEB_HOSTS = [
+const ESSENTIAL_WEB_HOST_SET = new Set([
   'chatgpt.com',
   'openai.com',
   'oaiusercontent.com',
@@ -75,12 +75,22 @@ const ESSENTIAL_WEB_HOSTS = [
   'ngrok-free.app',
   'ngrok.io',
   'trycloudflare.com'
-]
+])
+
+function matchesHostSet(hostname: string, set: Set<string>): boolean {
+  if (!hostname) return false
+  let probe = hostname.toLowerCase()
+  while (probe) {
+    if (set.has(probe)) return true
+    const dot = probe.indexOf('.')
+    if (dot === -1) break
+    probe = probe.slice(dot + 1)
+  }
+  return false
+}
 
 function isEssentialHost(hostname: string): boolean {
-  if (!hostname) return false
-  const h = hostname.toLowerCase()
-  return ESSENTIAL_WEB_HOSTS.some((entry) => h === entry || h.endsWith(`.${entry}`))
+  return matchesHostSet(hostname, ESSENTIAL_WEB_HOST_SET)
 }
 
 const EXTRA_AD_PATHS = [
@@ -208,25 +218,29 @@ const GENERIC_MUTATION_GUARD_JS = `(() => {
   let pendingTimer = null;
   const sweep = () => {
     pendingTimer = null;
+    if (document.hidden) return;
     document.querySelectorAll(selector).forEach((el) => {
       if (el instanceof HTMLElement) el.style.setProperty('display', 'none', 'important');
     });
     if (skipOverlayCheck) return;
-    // Neutralize invisible full-viewport click-hijack anchor traps
+    const minW = window.innerWidth * 0.85;
+    const minH = window.innerHeight * 0.85;
+    const toHide = [];
+    // Neutralize invisible full-viewport click-hijack anchor traps without forced reflow per element
     document.querySelectorAll('a[target="_blank"]').forEach((a) => {
       if (!(a instanceof HTMLElement)) return;
-      const r = a.getBoundingClientRect();
-      if (r.width > window.innerWidth * 0.85 && r.height > window.innerHeight * 0.85) {
+      if (a.offsetWidth > minW && a.offsetHeight > minH) {
         const style = getComputedStyle(a);
         if (style.position === 'fixed' || style.position === 'absolute') {
-          a.style.setProperty('display', 'none', 'important');
+          toHide.push(a);
         }
       }
     });
+    toHide.forEach((a) => a.style.setProperty('display', 'none', 'important'));
   };
   const scheduleSweep = () => {
     if (pendingTimer !== null) return;
-    pendingTimer = setTimeout(sweep, 400);
+    pendingTimer = setTimeout(sweep, 500);
   };
   const mo = new MutationObserver(scheduleSweep);
   if (document.documentElement) {
@@ -281,7 +295,7 @@ export class AdBlockerService {
     if (!reqHost || (pageHost && (reqHost === pageHost || reqHost.endsWith(`.${pageHost}`)))) {
       return false
     }
-    return EXTRA_AD_HOSTS.some((h) => reqHost === h || reqHost.endsWith(`.${h}`))
+    return matchesHostSet(reqHost, EXTRA_AD_HOST_SET)
   }
 
   public shouldBlockNavigationOrPopup(

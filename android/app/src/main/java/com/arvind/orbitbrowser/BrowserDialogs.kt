@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.text.Editable
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
@@ -19,6 +20,7 @@ import android.webkit.WebView
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -67,9 +69,9 @@ object BrowserDialogs {
             hint = "Type a command, tab title, or workspace..."
             setHintTextColor(Color.parseColor("#64748b"))
             setTextColor(Color.parseColor("#f1f5f9"))
-            textSize = 14f
+            textSize = 15f
             background = roundedBg("#0f1117", 10f, context, "#334155")
-            setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
+            setPadding(dp(context, 14), dp(context, 11), dp(context, 14), dp(context, 11))
             isSingleLine = true
         }
         root.addView(searchInput)
@@ -127,7 +129,7 @@ object BrowserDialogs {
                 listContainer.addView(TextView(context).apply {
                     text = "No matching commands or tabs."
                     setTextColor(Color.parseColor("#64748b"))
-                    textSize = 12f
+                    textSize = 14f
                     setPadding(dp(context, 8), dp(context, 16), dp(context, 8), dp(context, 16))
                     gravity = Gravity.CENTER
                 })
@@ -138,7 +140,7 @@ object BrowserDialogs {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     background = roundedBg("#181c28", 8f, context)
-                    setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
+                    setPadding(dp(context, 12), dp(context, 11), dp(context, 12), dp(context, 11))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -148,16 +150,19 @@ object BrowserDialogs {
                 row.addView(TextView(context).apply {
                     text = entry.title
                     setTextColor(Color.parseColor("#f1f5f9"))
-                    textSize = 13f
+                    textSize = 14.5f
                     maxLines = 1
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = dp(context, 8)
+                    }
                 })
                 row.addView(TextView(context).apply {
                     text = entry.hint
                     setTextColor(Color.parseColor("#94a3b8"))
-                    textSize = 11f
+                    textSize = 12.5f
                     background = roundedBg("#0f1117", 6f, context)
-                    setPadding(dp(context, 7), dp(context, 3), dp(context, 7), dp(context, 3))
+                    setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4))
                 })
                 listContainer.addView(row)
             }
@@ -193,10 +198,10 @@ object BrowserDialogs {
             setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
         }
         val titleBadge = TextView(context).apply {
-            text = "Reader Mode"
-            textSize = 13f
+            text = "Reader"
+            textSize = 15f
             setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(0, 0, dp(context, 10), 0)
         }
         topBar.addView(titleBadge)
 
@@ -206,9 +211,20 @@ object BrowserDialogs {
         val btnSepia = makeChipBtn(context, "Sepia")
         val btnLight = makeChipBtn(context, "Light")
         val btnClose = makeChipBtn(context, "Exit")
-        listOf(btnMinus, btnPlus, btnDark, btnSepia, btnLight, btnClose).forEach {
-            topBar.addView(it)
+        val controlsScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
+        val controlsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        listOf(btnMinus, btnPlus, btnDark, btnSepia, btnLight).forEach {
+            controlsRow.addView(it)
+        }
+        controlsScroll.addView(controlsRow)
+        topBar.addView(controlsScroll)
+        topBar.addView(btnClose)
         root.addView(topBar)
 
         val scroll = ScrollView(context).apply {
@@ -329,13 +345,20 @@ object BrowserDialogs {
             setBackgroundColor(Color.parseColor("#0f1117"))
             setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
         }
+        val tabScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(context, 6)
+            }
+        }
         val tabBtns = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            gravity = Gravity.CENTER_VERTICAL
         }
+        tabScroll.addView(tabBtns)
         val btnClose = makeChipBtn(context, "Close")
         btnClose.setOnClickListener { dialog.dismiss() }
-        header.addView(tabBtns)
+        header.addView(tabScroll)
         header.addView(btnClose)
         root.addView(header)
 
@@ -386,9 +409,13 @@ object BrowserDialogs {
                         hint = "Search history..."
                         setHintTextColor(Color.parseColor("#64748b"))
                         setTextColor(Color.parseColor("#f1f5f9"))
-                        textSize = 13f
+                        textSize = 14.5f
                         background = roundedBg("#0f1117", 8f, context, "#334155")
-                        setPadding(dp(context, 10), dp(context, 8), dp(context, 10), dp(context, 8))
+                        setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = dp(context, 10) }
                     }
                     body.addView(search)
                     val listWrap = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -442,14 +469,17 @@ object BrowserDialogs {
                             row.addView(TextView(context).apply {
                                 text = dl.filename
                                 setTextColor(Color.parseColor("#f1f5f9"))
-                                textSize = 13f
+                                textSize = 14.5f
                                 setTypeface(null, Typeface.BOLD)
+                                maxLines = 1
+                                ellipsize = TextUtils.TruncateAt.END
                             })
                             row.addView(TextView(context).apply {
                                 text = dl.url
                                 setTextColor(Color.parseColor("#94a3b8"))
-                                textSize = 11f
+                                textSize = 12.5f
                                 maxLines = 1
+                                ellipsize = TextUtils.TruncateAt.END
                             })
                             body.addView(row)
                         }
@@ -620,14 +650,15 @@ object BrowserDialogs {
     private fun makeChipBtn(context: Context, label: String, active: Boolean = false): TextView {
         return TextView(context).apply {
             text = label
-            textSize = 11.5f
+            textSize = 13f
+            setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
             setTextColor(Color.parseColor(if (active) "#ffffff" else "#cbd5e1"))
             background = roundedBg(if (active) "#0284c7" else "#1e293b", 8f, context)
-            setPadding(dp(context, 9), dp(context, 5), dp(context, 9), dp(context, 5))
+            setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = dp(context, 5) }
+            ).apply { marginEnd = dp(context, 6) }
         }
     }
 
@@ -635,7 +666,7 @@ object BrowserDialogs {
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = roundedBg("#181c28", 12f, context, "#253047")
-            setPadding(dp(context, 12), dp(context, 12), dp(context, 12), dp(context, 12))
+            setPadding(dp(context, 14), dp(context, 14), dp(context, 14), dp(context, 14))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -647,7 +678,7 @@ object BrowserDialogs {
         return TextView(context).apply {
             text = title
             setTextColor(Color.parseColor("#38bdf8"))
-            textSize = 11f
+            textSize = 12.5f
             setTypeface(null, Typeface.BOLD)
             setPadding(0, 0, 0, dp(context, 6))
         }
@@ -657,7 +688,7 @@ object BrowserDialogs {
         return TextView(context).apply {
             text = content
             setTextColor(Color.parseColor("#cbd5e1"))
-            textSize = 12.5f
+            textSize = 14f
             setLineSpacing(0f, 1.4f)
         }
     }
@@ -666,7 +697,7 @@ object BrowserDialogs {
         return TextView(context).apply {
             text = msg
             setTextColor(Color.parseColor("#64748b"))
-            textSize = 12.5f
+            textSize = 14f
             gravity = Gravity.CENTER
             setPadding(dp(context, 16), dp(context, 30), dp(context, 16), dp(context, 30))
         }
@@ -683,7 +714,7 @@ object BrowserDialogs {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = roundedBg("#181c28", 10f, context, "#253047")
-            setPadding(dp(context, 12), dp(context, 10), dp(context, 10), dp(context, 10))
+            setPadding(dp(context, 12), dp(context, 11), dp(context, 8), dp(context, 11))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -697,20 +728,24 @@ object BrowserDialogs {
         textCol.addView(TextView(context).apply {
             text = title
             setTextColor(Color.parseColor("#f1f5f9"))
-            textSize = 13f
+            textSize = 14.5f
             maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
         textCol.addView(TextView(context).apply {
             text = subtitle
             setTextColor(Color.parseColor("#94a3b8"))
-            textSize = 11f
+            textSize = 12.5f
             maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
         val delBtn = TextView(context).apply {
             text = "✕"
             setTextColor(Color.parseColor("#fda4af"))
-            textSize = 14f
-            setPadding(dp(context, 10), dp(context, 6), dp(context, 8), dp(context, 6))
+            textSize = 16f
+            gravity = Gravity.CENTER
+            minWidth = dp(context, 40)
+            minHeight = dp(context, 40)
             setOnClickListener { onDelete() }
         }
         row.addView(textCol)

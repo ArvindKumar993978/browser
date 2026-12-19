@@ -11,8 +11,8 @@ android {
         applicationId = "com.arvind.orbitbrowser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.1.13"
+        versionCode = 14
+        versionName = "0.1.14"
     }
 
     val ksPath = System.getenv("ORBIT_KEYSTORE_PATH")

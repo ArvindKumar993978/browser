@@ -129,7 +129,7 @@ class AdBlocker {
         return hostname.isNotBlank() && downgradedHttpHosts.contains(hostname.lowercase())
     }
 
-    private val essentialHosts = listOf(
+    private val essentialHosts = hashSetOf(
         "chatgpt.com",
         "openai.com",
         "oaiusercontent.com",
@@ -158,7 +158,12 @@ class AdBlocker {
 
     private fun isEssentialHost(hostname: String): Boolean {
         if (hostname.isEmpty()) return false
-        return essentialHosts.any { hostname == it || hostname.endsWith(".$it") }
+        var probe = hostname
+        while (probe.contains('.')) {
+            if (essentialHosts.contains(probe)) return true
+            probe = probe.substringAfter('.')
+        }
+        return false
     }
 
     fun shouldBlockRequest(requestUrl: String, pageHost: String): Boolean {
@@ -170,9 +175,8 @@ class AdBlocker {
             return false
         }
 
-        val lowerUrl = requestUrl.lowercase()
         for (pattern in adPathPatterns) {
-            if (lowerUrl.contains(pattern)) return true
+            if (requestUrl.contains(pattern, ignoreCase = true)) return true
         }
 
         if (reqHost.isEmpty()) return false
@@ -196,9 +200,62 @@ class AdBlocker {
         val isYoutube = UrlUtils.extractHostname(pageUrl).let {
             it == "youtube.com" || it.endsWith(".youtube.com")
         }
-        val ytPart = if (isYoutube) {
-            """
-            if (!window.__orbitYtAdGuard) {
+        return if (isYoutube) YOUTUBE_COSMETIC_SCRIPT else BASE_COSMETIC_SCRIPT
+    }
+
+    companion object {
+        private val BASE_COSMETIC_SCRIPT = """
+            (() => {
+              if (!document.getElementById('__orbit-ad-css')) {
+                const st = document.createElement('style');
+                st.id = '__orbit-ad-css';
+                st.textContent = 'ins.adsbygoogle, [id^="google_ads_iframe"], [id^="div-gpt-ad"], [class*="taboola"], [id*="taboola"], [class*="outbrain"], [id*="outbrain"], [class*="mgid"], [id*="mgid"], shreddit-ad-post, [data-testid="placementTracking"], ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytd-ad-slot-renderer, ytd-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #masthead-ad { display: none !important; }';
+                (document.head || document.documentElement)?.appendChild(st);
+              }
+              if (!window.__orbitDomAdObserver) {
+                window.__orbitDomAdObserver = true;
+                const sel = 'ins.adsbygoogle, [id^="google_ads_iframe"], [id^="div-gpt-ad"], [class*="taboola"], [id*="taboola"], [class*="outbrain"], [id*="outbrain"], [class*="mgid"], [id*="mgid"], shreddit-ad-post, [data-testid="placementTracking"]';
+                const skipOverlayCheck = /(^|\.)(youtube\.com|google\.com|chatgpt\.com|claude\.ai|gemini\.google\.com|perplexity\.ai|deepseek\.com|github\.com)$/i.test(location.hostname);
+                let timer = null;
+                const sweep = () => {
+                  timer = null;
+                  if (document.hidden) return;
+                  const adEls = document.querySelectorAll(sel);
+                  for (let i = 0; i < adEls.length; i++) {
+                    adEls[i].style.setProperty('display', 'none', 'important');
+                  }
+                  if (skipOverlayCheck) return;
+                  const minW = window.innerWidth * 0.85;
+                  const minH = window.innerHeight * 0.85;
+                  const anchors = document.querySelectorAll('a[target="_blank"]');
+                  const toHide = [];
+                  for (let i = 0; i < anchors.length; i++) {
+                    const a = anchors[i];
+                    if (a.offsetWidth > minW && a.offsetHeight > minH) {
+                      const pos = getComputedStyle(a).position;
+                      if (pos === 'fixed' || pos === 'absolute') toHide.push(a);
+                    }
+                  }
+                  for (let i = 0; i < toHide.length; i++) {
+                    toHide[i].style.setProperty('display', 'none', 'important');
+                  }
+                };
+                const scheduleSweep = () => {
+                  if (timer !== null) return;
+                  timer = setTimeout(sweep, 500);
+                };
+                if (document.documentElement) {
+                  new MutationObserver(scheduleSweep).observe(document.documentElement, { childList: true, subtree: true });
+                }
+                sweep();
+              }
+            })();
+        """.trimIndent()
+
+        private val YOUTUBE_COSMETIC_SCRIPT = """
+            $BASE_COSMETIC_SCRIPT
+            (() => {
+              if (window.__orbitYtAdGuard) return;
               window.__orbitYtAdGuard = true;
               const stripAds = (obj) => {
                 if (!obj || typeof obj !== 'object') return obj;
@@ -249,51 +306,13 @@ class AdBlocker {
                     try { v.play().catch(() => {}); } catch (e) {}
                   }
                 }
-                document.querySelectorAll('ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytd-ad-slot-renderer, ytd-promoted-sparkles-web-renderer, #masthead-ad').forEach(el => {
-                  el.style.setProperty('display', 'none', 'important');
-                });
+                const ytAds = document.querySelectorAll('ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytd-ad-slot-renderer, ytd-promoted-sparkles-web-renderer, #masthead-ad');
+                for (let i = 0; i < ytAds.length; i++) {
+                  ytAds[i].style.setProperty('display', 'none', 'important');
+                }
               };
               setInterval(tick, 450);
               tick();
-            }
-            """.trimIndent()
-        } else ""
-
-        return """
-            (() => {
-              if (!document.getElementById('__orbit-ad-css')) {
-                const st = document.createElement('style');
-                st.id = '__orbit-ad-css';
-                st.textContent = 'ins.adsbygoogle, [id^="google_ads_iframe"], [id^="div-gpt-ad"], [class*="taboola"], [id*="taboola"], [class*="outbrain"], [id*="outbrain"], [class*="mgid"], [id*="mgid"], shreddit-ad-post, [data-testid="placementTracking"], ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytd-ad-slot-renderer, ytd-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #masthead-ad { display: none !important; }';
-                (document.head || document.documentElement)?.appendChild(st);
-              }
-              if (!window.__orbitDomAdObserver) {
-                window.__orbitDomAdObserver = true;
-                const sel = 'ins.adsbygoogle, [id^="google_ads_iframe"], [id^="div-gpt-ad"], [class*="taboola"], [id*="taboola"], [class*="outbrain"], [id*="outbrain"], [class*="mgid"], [id*="mgid"], shreddit-ad-post, [data-testid="placementTracking"]';
-                const skipOverlayCheck = /(^|\.)(youtube\.com|google\.com|chatgpt\.com|claude\.ai|gemini\.google\.com|perplexity\.ai|deepseek\.com|github\.com)$/i.test(location.hostname);
-                let timer = null;
-                const sweep = () => {
-                  timer = null;
-                  document.querySelectorAll(sel).forEach(el => el.style.setProperty('display', 'none', 'important'));
-                  if (skipOverlayCheck) return;
-                  document.querySelectorAll('a[target="_blank"]').forEach(a => {
-                    const r = a.getBoundingClientRect();
-                    if (r.width > window.innerWidth * 0.85 && r.height > window.innerHeight * 0.85) {
-                      const cs = getComputedStyle(a);
-                      if (cs.position === 'fixed' || cs.position === 'absolute') a.style.setProperty('display', 'none', 'important');
-                    }
-                  });
-                };
-                const scheduleSweep = () => {
-                  if (timer !== null) return;
-                  timer = setTimeout(sweep, 400);
-                };
-                if (document.documentElement) {
-                  new MutationObserver(scheduleSweep).observe(document.documentElement, { childList: true, subtree: true });
-                }
-                sweep();
-              }
-              $ytPart
             })();
         """.trimIndent()
     }

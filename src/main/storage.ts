@@ -327,36 +327,49 @@ export class BrowserStorage {
     this.db.prepare('DELETE FROM site_permissions').run()
   }
 
+  private cachedSettings: BrowserSettings | null = null
+  private allowlistCache: Set<string> | null = null
+
+  private ensureAllowlistCache(): Set<string> {
+    if (this.allowlistCache) return this.allowlistCache
+    const rows = this.db.prepare('SELECT hostname FROM adblock_allowlist').all() as Array<{
+      hostname: string
+    }>
+    this.allowlistCache = new Set(rows.map((r) => r.hostname.toLowerCase()))
+    return this.allowlistCache
+  }
+
   // --- Per-Site Adblock Allowlist ---
   public isAdblockDisabledForHost(hostname: string): boolean {
     if (!hostname) return false
-    const row = this.db
-      .prepare('SELECT 1 FROM adblock_allowlist WHERE hostname = ?')
-      .get(hostname.toLowerCase())
-    return Boolean(row)
+    return this.ensureAllowlistCache().has(hostname.toLowerCase())
   }
 
   public toggleAdblockForHost(hostname: string): boolean {
     const normalized = hostname.toLowerCase()
     if (!normalized) return false
-    if (this.isAdblockDisabledForHost(normalized)) {
+    const cache = this.ensureAllowlistCache()
+    if (cache.has(normalized)) {
       this.db.prepare('DELETE FROM adblock_allowlist WHERE hostname = ?').run(normalized)
+      cache.delete(normalized)
       return false
     }
     this.db
       .prepare('INSERT INTO adblock_allowlist (hostname, disabled_at) VALUES (?, ?)')
       .run(normalized, Date.now())
+    cache.add(normalized)
     return true
   }
 
   // --- Settings ---
   public getSettings(): BrowserSettings {
+    if (this.cachedSettings) return this.cachedSettings
     const rows = this.db.prepare('SELECT key, value FROM settings').all() as Array<{
       key: string
       value: string
     }>
     const map = new Map(rows.map((r) => [r.key, r.value]))
-    return {
+    const loaded: BrowserSettings = {
       httpsFirst: map.has('httpsFirst') ? map.get('httpsFirst') === 'true' : DEFAULT_SETTINGS.httpsFirst,
       adBlockGlobal: map.has('adBlockGlobal')
         ? map.get('adBlockGlobal') === 'true'
@@ -368,30 +381,47 @@ export class BrowserStorage {
         ? map.get('verticalTabs') === 'true'
         : DEFAULT_SETTINGS.verticalTabs
     }
+    this.cachedSettings = loaded
+    return loaded
   }
 
   public updateSettings(partial: Partial<BrowserSettings>): BrowserSettings {
     const next = { ...this.getSettings(), ...partial }
+    this.cachedSettings = next
     const stmt = this.db.prepare(
       `INSERT INTO settings (key, value) VALUES (?, ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`
     )
-    stmt.run('httpsFirst', String(next.httpsFirst))
-    stmt.run('adBlockGlobal', String(next.adBlockGlobal))
-    stmt.run('sleepAfterMinutes', String(next.sleepAfterMinutes))
-    stmt.run('verticalTabs', String(next.verticalTabs))
+    this.db.exec('BEGIN')
+    try {
+      stmt.run('httpsFirst', String(next.httpsFirst))
+      stmt.run('adBlockGlobal', String(next.adBlockGlobal))
+      stmt.run('sleepAfterMinutes', String(next.sleepAfterMinutes))
+      stmt.run('verticalTabs', String(next.verticalTabs))
+      this.db.exec('COMMIT')
+    } catch (err) {
+      this.db.exec('ROLLBACK')
+      throw err
+    }
     return next
   }
 
   // --- Session Restore ---
   public saveSessionTabs(tabs: SavedSessionTab[]): void {
-    this.db.exec('DELETE FROM session_tabs;')
     const stmt = this.db.prepare(
       'INSERT INTO session_tabs (position, url, title, workspace_id, is_active) VALUES (?, ?, ?, ?, ?)'
     )
-    tabs.forEach((tab, idx) => {
-      stmt.run(idx, tab.url, tab.title, tab.workspaceId, tab.isActive ? 1 : 0)
-    })
+    this.db.exec('BEGIN')
+    try {
+      this.db.exec('DELETE FROM session_tabs;')
+      tabs.forEach((tab, idx) => {
+        stmt.run(idx, tab.url, tab.title, tab.workspaceId, tab.isActive ? 1 : 0)
+      })
+      this.db.exec('COMMIT')
+    } catch (err) {
+      this.db.exec('ROLLBACK')
+      throw err
+    }
   }
 
   public loadSessionTabs(): SavedSessionTab[] {
