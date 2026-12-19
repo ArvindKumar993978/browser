@@ -15,6 +15,15 @@
   />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="./assets/icon.png" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-1ZYB63VZH5"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-1ZYB63VZH5');
+  </script>
+  <script type="module" src="./firebase-client.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -688,11 +697,18 @@
       .split-pane + .split-pane { border-left: 0; border-top: 1px solid var(--border); }
     }
     @media (max-width: 680px) {
+      .container { padding: 0 16px; }
       .nav-links { display: none; }
       .grid-3, .grid-2, .shortcuts-grid, .tile-row { grid-template-columns: 1fr; }
       section { padding: 48px 0; }
       .hero { padding: 44px 0 40px; }
       th, td { padding: 10px 12px; font-size: 0.82rem; }
+    }
+    @media (max-width: 420px) {
+      .nav-bar { gap: 8px; }
+      .brand { font-size: 0.96rem; gap: 8px; }
+      .nav-actions { gap: 6px; }
+      .btn-sm { padding: 7px 10px; font-size: 0.78rem; }
     }
   </style>
 </head>
@@ -1129,7 +1145,7 @@
               <span style="color: var(--emerald);">✓</span>
               <span>Private Windows &amp; Tabs wipe history/cookies cleanly</span>
             </div>
-            <div style="padding-top: 6px; display: flex; gap: 16px; font-size: 0.86rem;">
+            <div style="padding-top: 6px; display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.86rem;">
               <a href="./privacy.html" style="color: var(--sky);">Read Privacy Policy &rarr;</a>
               <a href="./security.html" style="color: var(--sky);">Security Architecture &rarr;</a>
             </div>
@@ -1272,11 +1288,18 @@
       }
     };
 
+    function trackEvent(name, params) {
+      if (typeof window.gtag === 'function') {
+        window.gtag('event', name, params || {});
+      }
+    }
+
     let activeOS = 'windows';
 
-    function selectOS(os) {
+    function selectOS(os, fromUser = true) {
       if (!osConfig[os]) return;
       activeOS = os;
+      if (fromUser) trackEvent('os_selected', { os });
       const d = osConfig[os];
       document.getElementById('os-title').textContent = d.title;
       document.getElementById('os-desc').textContent = d.desc;
@@ -1326,6 +1349,7 @@
     }
 
     function shareSite() {
+      trackEvent('share_click', { method: navigator.share ? 'web_share' : 'clipboard' });
       const btn = document.getElementById('share-btn');
       const shareData = {
         title: 'Orbit Browser',
@@ -1434,7 +1458,16 @@
     }
 
     // Initialize default OS based on visitor platform
-    selectOS(detectVisitorOS());
+    selectOS(detectVisitorOS(), false);
+
+    ['hero-windows', 'hero-android', 'hero-linux', 'os-download-link', 'os-secondary-link'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('click', () => {
+          trackEvent('download_click', { button_id: id, os: activeOS, version: currentVersion });
+        });
+      }
+    });
 
     // Fetch live GitHub Releases metadata cleanly (non-blocking)
     fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=3')
@@ -1489,7 +1522,7 @@
           'Latest: ' + tag + ' • Verified GitHub Release';
         document.getElementById('nav-download').textContent = 'Download ' + tag;
 
-        selectOS(activeOS);
+        selectOS(activeOS, false);
 
         const feedEl = document.getElementById('release-feed');
         if (feedEl && releases.length > 0) {

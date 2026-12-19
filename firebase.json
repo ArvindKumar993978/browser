@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "site": "orbit-browser-arvind",
+    "public": "website",
+    "cleanUrls": true,
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "**/.*"
+    ]
+  }
+}
